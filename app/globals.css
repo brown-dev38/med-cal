@@ -3,7 +3,7 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-thai), system-ui, sans-serif;
+  --font-sans: var(--font-latin), var(--font-thai), system-ui, sans-serif;
 }
 
 body {

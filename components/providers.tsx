@@ -22,7 +22,7 @@ export function Providers({ children }: { children: ReactNode }) {
           token: {
             colorPrimary: "#4f46e5",
             borderRadius: 8,
-            fontFamily: "var(--font-thai), system-ui, sans-serif",
+            fontFamily: "var(--font-latin), var(--font-thai), system-ui, sans-serif",
           },
         }}
       >
