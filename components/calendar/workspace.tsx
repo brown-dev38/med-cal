@@ -178,7 +178,7 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
               target="_blank"
               title="เปิดหน้าสำหรับแสดงบนจอทีวี"
             >
-              จอทีวี
+              Display
             </Button>
             {staff && (
               <Button
