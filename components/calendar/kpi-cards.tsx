@@ -2,8 +2,9 @@
 
 import { CheckCircleOutlined, ClockCircleOutlined, ContainerOutlined, RollbackOutlined } from "@ant-design/icons";
 import { Skeleton } from "antd";
-import { formatThaiMonth } from "@/lib/time";
+import { formatThaiMonth, formatThaiYear } from "@/lib/time";
 import type { BookingDto, BookingStatus } from "@/lib/types";
+import type { Period } from "./period";
 
 const CARDS: { status: BookingStatus | null; label: string; color: string; icon: React.ReactNode }[] = [
   { status: null, label: "กิจกรรมทั้งหมด", color: "text-slate-900", icon: <ContainerOutlined /> },
@@ -14,17 +15,16 @@ const CARDS: { status: BookingStatus | null; label: string; color: string; icon:
 
 interface Props {
   bookings?: BookingDto[];
-  month: string;
-  staff: boolean;
+  period: Period;
   onSelect: (status: BookingStatus | null) => void;
 }
 
-/** Whole-month totals; the filters below do not change them. */
-export function KpiCards({ bookings, month, staff, onSelect }: Props) {
+/** For staff. Totals for the whole month or year; the filters below do not change them. */
+export function KpiCards({ bookings, period, onSelect }: Props) {
   const counted = bookings?.filter((b) => b.status !== "CANCELLED" && b.status !== "DRAFT");
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {(staff ? CARDS : CARDS.slice(1, 2)).map((c) => (
+      {CARDS.map((c) => (
         <button
           key={c.label}
           type="button"
@@ -34,7 +34,9 @@ export function KpiCards({ bookings, month, staff, onSelect }: Props) {
           <span className="flex items-center justify-between text-xs font-medium text-slate-500">
             <span>
               {c.label}
-              <span className="block text-[11px] font-normal">{formatThaiMonth(month)}</span>
+              <span className="block text-[11px] font-normal">
+                {period.isYear ? formatThaiYear(period.start) : formatThaiMonth(period.start)}
+              </span>
             </span>
             <span className={`text-lg ${c.color}`}>{c.icon}</span>
           </span>

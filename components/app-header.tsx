@@ -12,10 +12,10 @@ export async function AppHeader() {
           <Logo />
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold text-slate-900 sm:text-base">
-              ปฏิทินกิจกรรมงานวิชาการ
+              คณะแพทยศาสตร์ มหาวิทยาลัยพะเยา
             </span>
             <span className="hidden truncate text-[11px] text-slate-500 sm:block">
-              ระบบจองกิจกรรมและอนุมัติตามหน่วยงาน
+              ระบบปฏิทินกิจกรรม
             </span>
           </span>
         </Link>

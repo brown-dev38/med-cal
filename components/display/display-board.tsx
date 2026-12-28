@@ -1,10 +1,12 @@
 "use client";
 
 import {
-  CalendarOutlined, FullscreenOutlined, LeftOutlined, RightOutlined, WarningOutlined,
+  FullscreenOutlined, LeftOutlined, RightOutlined, WarningOutlined,
 } from "@ant-design/icons";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { holidayMap } from "@/components/calendar/day-style";
+import { Logo } from "@/components/logo";
 import {
   addDays, dateKey, formatThaiDate, formatThaiMonth, monthStart, thaiDayName, timeKey,
 } from "@/lib/time";
@@ -75,6 +77,7 @@ export function DisplayBoard({ initialNow }: { initialNow: number }) {
   if (data && data.clockOffset !== offset) setOffset(data.clockOffset);
 
   const master = useDisplayUnits();
+  const holidays = useMemo(() => holidayMap(master.data?.holidays), [master.data?.holidays]);
   const units = new Map(master.data?.units.map((u) => [u.id, u]));
   // A unit that was switched off can still have bookings on the calendar.
   const legend = [
@@ -95,9 +98,7 @@ export function DisplayBoard({ initialNow }: { initialNow: number }) {
     >
       <header className="flex items-center justify-between gap-[1em]">
         <div className="flex items-center gap-[0.8em]">
-          <span className="flex h-[2.2em] w-[2.2em] items-center justify-center rounded-[0.5em] bg-indigo-600 text-[1.5em] text-white">
-            <CalendarOutlined />
-          </span>
+          <Logo className="h-[4em] w-[4em]" />
           <h1 className="text-[1.9em] font-bold text-slate-900">ปฏิทินกิจกรรมงานวิชาการ</h1>
         </div>
         <div className="flex items-center gap-[1.2em]">
@@ -155,6 +156,7 @@ export function DisplayBoard({ initialNow }: { initialNow: number }) {
           <div className="min-h-0 flex-1">
             <DisplayCalendar
               bookings={shown?.bookings ?? NONE}
+              holidays={holidays}
               month={month}
               today={today}
               selected={date}
@@ -168,6 +170,7 @@ export function DisplayBoard({ initialNow }: { initialNow: number }) {
             bookings={agenda.bookings}
             now={now}
             date={date}
+            holiday={holidays.get(date)}
             page={picked.page}
             onPage={(page) => pick({ date, page })}
             onOpen={open}

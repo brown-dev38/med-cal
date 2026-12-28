@@ -5,6 +5,7 @@ import FullCalendar, { useCalendarController } from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
 import listPlugin from "@fullcalendar/react/list";
+import multiMonthPlugin from "@fullcalendar/react/multimonth";
 import thLocale from "@fullcalendar/react/locales/th";
 import classicTheme from "@fullcalendar/react/themes/classic";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
@@ -12,19 +13,24 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { dateKey, TIME_ZONE, timeKey } from "@/lib/time";
+import { dateKey, formatThaiDate, formatThaiYear, TIME_ZONE, timeKey } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
-import { toEvents } from "./events";
+import { dayBackground, dayNumberColor, type Holidays } from "./day-style";
+import { byDay, toEvents } from "./events";
 
 interface Props {
   bookings: BookingDto[];
+  holidays: Holidays;
   selectedDate: string;
   canBook: boolean;
   onSelectDate: (date: string) => void;
-  onRangeChange: (start: string, end: string) => void;
+  onRangeChange: (start: string, end: string, isYear: boolean) => void;
   onOpen: (id: number) => void;
   onAdd: (date: string) => void;
 }
+
+const YEAR_VIEW = "multiMonthYear";
+const MAX_DOTS = 3;
 
 const ORANGE = "#ea580c";
 
@@ -71,41 +77,81 @@ function EventPill({ booking: b, showTime }: { booking: BookingDto; showTime: bo
   );
 }
 
+/** A day in the year view: too small for titles, so one dot per unit. */
+function YearDay({
+  date, text, isToday, bookings, holidays,
+}: {
+  date: string;
+  text: string;
+  isToday: boolean;
+  bookings: BookingDto[];
+  holidays: Holidays;
+}) {
+  const label = [
+    formatThaiDate(date),
+    holidays.get(date),
+    bookings.length > 0 && `${bookings.length} กิจกรรม`,
+  ].filter(Boolean).join(" · ");
+  const colors = [...new Set(bookings.map((b) => b.unit.colorHex))].slice(0, MAX_DOTS);
+  return (
+    <span className="flex w-full flex-col items-center gap-0.5" title={label}>
+      <span className="sr-only">{label}</span>
+      <span
+        aria-hidden
+        className={`flex h-5 min-w-5 items-center justify-center rounded-full text-[11px] font-medium ${
+          isToday ? "bg-indigo-600 text-white" : dayNumberColor(date, holidays)
+        }`}
+      >
+        {text}
+      </span>
+      <span aria-hidden className="flex h-1.5 gap-0.5">
+        {colors.map((color) => (
+          <span key={color} className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
+        ))}
+      </span>
+    </span>
+  );
+}
+
 export default function EventCalendar({
-  bookings, selectedDate, canBook, onSelectDate, onRangeChange, onOpen, onAdd,
+  bookings, holidays, selectedDate, canBook, onSelectDate, onRangeChange, onOpen, onAdd,
 }: Props) {
   const controller = useCalendarController();
-  const [isWeek, setIsWeek] = useState(false);
+  const [viewType, setViewType] = useState("dayGridMonth");
+  const isYear = viewType === YEAR_VIEW;
 
   // Follow the agenda panel when it steps outside the period on screen.
   useEffect(() => {
     const view = controller.view;
     if (!view) return;
-    if (selectedDate < dateKey(view.currentStart) || selectedDate >= dateKey(view.currentEnd))
+    // In the year view this also makes the month and week buttons open at the selected day.
+    if (view.type === YEAR_VIEW || selectedDate < dateKey(view.currentStart) || selectedDate >= dateKey(view.currentEnd))
       controller.gotoDate(selectedDate);
   }, [controller, selectedDate]);
 
-  const events = useMemo(() => toEvents(bookings), [bookings]);
+  // The year view draws its own dots, so the calendar gets no events there.
+  const events = useMemo(() => (isYear ? [] : toEvents(bookings)), [bookings, isYear]);
+  const days = useMemo(() => (isYear ? byDay(bookings) : null), [bookings, isYear]);
 
   return (
     <FullCalendar
       controller={controller}
       className="med-calendar"
       scopeClass="med-calendar"
-      plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, classicTheme]}
+      plugins={[dayGridPlugin, timeGridPlugin, multiMonthPlugin, listPlugin, interactionPlugin, classicTheme]}
       locale={thLocale}
       timeZone={TIME_ZONE}
       firstDay={0}
       initialView="dayGridMonth"
       initialDate={selectedDate}
       // The week grid scrolls through all 24 hours; the other views grow to fit.
-      height={isWeek ? 720 : "auto"}
+      height={viewType === "timeGridWeek" ? 720 : "auto"}
       fixedWeekCount={false}
       buttonGroupClass="rounded-md ring-1 ring-slate-200"
       headerToolbar={{
         start: "prev,today,next",
         center: "title",
-        end: "dayGridMonth,timeGridWeek,listMonth",
+        end: `${YEAR_VIEW},dayGridMonth,timeGridWeek,listMonth`,
       }}
       eventDisplay="block"
       eventOrder="-allDay,start,title"
@@ -116,13 +162,20 @@ export default function EventCalendar({
       views={{
         dayGrid: {
           eventContent: ({ event }) => <EventPill booking={event.extendedProps.booking} showTime />,
+          dayCellTopInnerClass: "w-full min-w-0",
           dayCellTopContent: ({ date, dayNumberText, isToday }) => {
             const key = dateKey(date);
             return (
-              <span className="flex w-full items-center justify-between gap-1">
+              <span className="flex w-full items-center justify-end gap-1">
+                <span
+                  className="hidden min-w-0 flex-1 truncate text-left sm:block text-[11px] font-medium text-red-600"
+                  title={holidays.get(key)}
+                >
+                  {holidays.get(key)}
+                </span>
                 <span
                   className={`flex h-6 min-w-6 items-center justify-center rounded-full text-xs font-semibold ${
-                    isToday ? "bg-indigo-600 text-white" : ""
+                    isToday ? "bg-indigo-600 text-white" : dayNumberColor(key, holidays)
                   }`}
                 >
                   {dayNumberText}
@@ -144,7 +197,32 @@ export default function EventCalendar({
             );
           },
         },
+        multiMonth: {
+          titleFormat: ({ date }) => formatThaiYear(String(date.year)),
+          // Tall enough for six weeks of a number above its dots.
+          aspectRatio: 1.05,
+          singleMonthMinWidth: 220,
+          multiMonthMaxColumns: 3,
+          dayCellTopInnerClass: "w-full px-0!",
+          navLinks: true,
+          dayCellTopContent: ({ date, dayNumberText, isToday }) => {
+            const key = dateKey(date);
+            return (
+              <YearDay
+                date={key}
+                text={dayNumberText}
+                isToday={isToday}
+                bookings={days?.get(key) ?? []}
+                holidays={holidays}
+              />
+            );
+          },
+        },
         timeGrid: {
+          dayHeaderClass: ({ date }) => {
+            const key = dateKey(date);
+            return `${dayBackground(key, holidays)} ${dayNumberColor(key, holidays)}`;
+          },
           scrollTime: "07:00:00",
           eventContent: ({ event }) => (
             <EventPill booking={event.extendedProps.booking} showTime={false} />
@@ -163,10 +241,18 @@ export default function EventCalendar({
           ),
         },
       }}
-      dayCellClass={({ date }) =>
-        dateKey(date) === selectedDate ? "bg-indigo-50 ring-2 ring-inset ring-indigo-500" : ""
-      }
-      dayLaneClass={({ date }) => (dateKey(date) === selectedDate ? "bg-indigo-50/60" : "")}
+      dayCellClass={({ date, isOther }) => {
+        const key = dateKey(date);
+        if (isYear && isOther) return "";
+        return key === selectedDate
+          ? "bg-indigo-50 ring-2 ring-inset ring-indigo-500"
+          : dayBackground(key, holidays);
+      }}
+      dayLaneClass={({ date }) => {
+        const key = dateKey(date);
+        return key === selectedDate ? "bg-indigo-50/60" : dayBackground(key, holidays);
+      }}
+      navLinkDayClick={(date) => onSelectDate(dateKey(date))}
       nowIndicator
       dateClick={({ date, dateStr }) => onSelectDate(dateStr ? dateStr.slice(0, 10) : dateKey(date))}
       eventClick={({ event, jsEvent }) => {
@@ -175,8 +261,8 @@ export default function EventCalendar({
         onOpen(Number(event.id));
       }}
       datesSet={({ view }) => {
-        setIsWeek(view.type === "timeGridWeek");
-        onRangeChange(dateKey(view.currentStart), dateKey(view.currentEnd));
+        setViewType(view.type);
+        onRangeChange(dateKey(view.currentStart), dateKey(view.currentEnd), view.type === YEAR_VIEW);
       }}
     />
   );

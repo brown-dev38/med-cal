@@ -44,9 +44,17 @@ export interface UserDto {
   unitIds: number[];
 }
 
+export interface HolidayDto {
+  id: number;
+  /** YYYY-MM-DD */
+  date: string;
+  name: string;
+}
+
 export interface MasterData {
   units: UnitDto[];
   locations: LocationDto[];
+  holidays: HolidayDto[];
 }
 
 export interface AttachmentDto {

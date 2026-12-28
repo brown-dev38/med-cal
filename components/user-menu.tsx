@@ -25,6 +25,7 @@ export function UserMenu({ user }: { user: { fullName: string; role: RoleCode } 
       ? [
           { key: "/admin/units", label: "จัดการงานกิจกรรม" },
           { key: "/admin/locations", label: "จัดการสถานที่" },
+          { key: "/admin/holidays", label: "จัดการวันหยุด" },
           { key: "/admin/users", label: "จัดการผู้ใช้งาน" },
           { type: "divider" },
         ]

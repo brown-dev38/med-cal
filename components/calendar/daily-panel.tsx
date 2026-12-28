@@ -11,6 +11,8 @@ interface Props {
   bookings: BookingDto[];
   loading: boolean;
   date: string;
+  /** Name of the public holiday on `date`. */
+  holiday?: string;
   today: string;
   canBook: boolean;
   onDateChange: (date: string) => void;
@@ -50,6 +52,7 @@ export function DailyPanel(p: Props) {
               {thaiDayName(p.date)}
               {p.date === p.today && " • วันนี้"}
             </p>
+            {p.holiday && <p className="text-xs font-semibold text-red-600">{p.holiday}</p>}
           </div>
           <div className="flex gap-1">
             <Button

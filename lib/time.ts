@@ -30,6 +30,10 @@ export const todayKey = () => dateKey(new Date());
 export const fromLocal = (date: string, time = "00:00") =>
   new Date(`${date}T${time}:00${OFFSET}`);
 
+/** For DATE columns, which Prisma reads and writes as midnight UTC. */
+export const toDateColumn = (key: string) => new Date(`${key}T00:00:00Z`);
+export const fromDateColumn = (value: Date) => value.toISOString().slice(0, 10);
+
 export function addDays(key: string, days: number) {
   return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
@@ -77,6 +81,8 @@ export function formatThaiMonth(key: string) {
   const [y, m] = key.split("-").map(Number);
   return `${THAI_MONTHS[m - 1]} ${y + 543}`;
 }
+
+export const formatThaiYear = (key: string) => `ปี ${Number(key.slice(0, 4)) + 543}`;
 
 export const thaiDayName = (key: string) =>
   THAI_DAYS[new Date(`${key}T00:00:00Z`).getUTCDay()];

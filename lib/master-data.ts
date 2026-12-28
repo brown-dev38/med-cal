@@ -5,17 +5,24 @@ import { requireAdmin } from "./bookings";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import {
-  locationSchema, unitSchema, userSchema,
-  type LocationInput, type UnitInput, type UserInput,
+  holidaySchema, locationSchema, unitSchema, userSchema,
+  type HolidayInput, type LocationInput, type UnitInput, type UserInput,
 } from "./schemas";
-import type { Actor, MasterData, RoleCode, UserDto } from "./types";
+import { fromDateColumn, toDateColumn } from "./time";
+import type { Actor, HolidayDto, MasterData, RoleCode, UserDto } from "./types";
 
 export async function getMasterData(): Promise<MasterData> {
-  const [units, locations] = await Promise.all([
+  const [units, locations, holidays] = await Promise.all([
     db.activityUnit.findMany({ where: { isActive: true }, orderBy: { id: "asc" } }),
     db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+    loadHolidays(),
   ]);
-  return { units, locations };
+  return { units, locations, holidays };
+}
+
+async function loadHolidays(): Promise<HolidayDto[]> {
+  const rows = await db.holiday.findMany({ orderBy: { date: "asc" } });
+  return rows.map((h) => ({ ...h, date: fromDateColumn(h.date) }));
 }
 
 export async function listUnits(actor: Actor) {
@@ -26,6 +33,11 @@ export async function listUnits(actor: Actor) {
 export async function listLocations(actor: Actor) {
   requireAdmin(actor);
   return db.location.findMany({ orderBy: { id: "asc" } });
+}
+
+export async function listHolidays(actor: Actor) {
+  requireAdmin(actor);
+  return loadHolidays();
 }
 
 export async function listUsers(actor: Actor): Promise<UserDto[]> {
@@ -60,6 +72,21 @@ export async function saveLocation(actor: Actor, id: number | null, payload: Loc
   await unique({ name: "ชื่อสถานที่นี้มีอยู่แล้ว" }, () =>
     id === null ? db.location.create({ data }) : db.location.update({ where: { id }, data }),
   );
+}
+
+export async function saveHoliday(actor: Actor, id: number | null, payload: HolidayInput) {
+  requireAdmin(actor);
+  const { date, name } = holidaySchema.parse(payload);
+  const data = { date: toDateColumn(date), name };
+  await unique({ date: "มีวันหยุดในวันที่นี้อยู่แล้ว" }, () =>
+    id === null ? db.holiday.create({ data }) : db.holiday.update({ where: { id }, data }),
+  );
+}
+
+export async function deleteHoliday(actor: Actor, id: number) {
+  requireAdmin(actor);
+  // Already gone is what the caller wanted.
+  await db.holiday.deleteMany({ where: { id } });
 }
 
 export async function saveUser(actor: Actor, id: number | null, payload: UserInput) {

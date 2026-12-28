@@ -7,8 +7,8 @@ import "./globals.css";
 const thai = Noto_Sans_Thai({ variable: "--font-thai", subsets: ["thai", "latin"] });
 
 export const metadata: Metadata = {
-  title: "ปฏิทินกิจกรรมงานวิชาการ",
-  description: "ระบบจองกิจกรรมและอนุมัติตามหน่วยงาน",
+  title: "MedCal ระบบปฏิทินกิจกรรม",
+  description: "ระบบปฏิทินกิจกรรม",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

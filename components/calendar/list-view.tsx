@@ -7,19 +7,20 @@ import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { StatusBadge, UnitBadge } from "@/components/booking/badges";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
-import { addDays, formatDateSpan, formatTimeSpan, monthStart } from "@/lib/time";
+import { addDays, formatDateSpan, formatTimeSpan } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
+import type { Period } from "./period";
 import { bookingsUrl } from "./urls";
 
 interface Props {
-  month: string;
+  period: Period;
   matches: (b: BookingDto) => boolean;
   onOpen: (id: number) => void;
 }
 
-export function ListView({ month, matches, onOpen }: Props) {
-  const [from, setFrom] = useState(month);
-  const [to, setTo] = useState(addDays(monthStart(month, 1), -1));
+export function ListView({ period, matches, onOpen }: Props) {
+  const [from, setFrom] = useState(period.start);
+  const [to, setTo] = useState(addDays(period.end, -1));
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   useEffect(() => {

@@ -14,8 +14,10 @@ import { STATUS_META } from "@/lib/labels";
 import { addDays, dateKey, lastDateKey, monthStart } from "@/lib/time";
 import type { BookingDetail, BookingDto, BookingStatus, MasterData, RoleCode } from "@/lib/types";
 import { DailyPanel } from "./daily-panel";
+import { holidayMap } from "./day-style";
 import { KpiCards } from "./kpi-cards";
 import { ListView } from "./list-view";
+import type { Period } from "./period";
 import { QueueView } from "./queue-view";
 import { bookingsUrl } from "./urls";
 
@@ -39,6 +41,12 @@ const DEFAULT_STATUSES: BookingStatus[] = ["APPROVED", "PENDING", "REVISION", "D
 const toggle = <T,>(list: T[], item: T) =>
   list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 
+const monthOf = (date: string): Period => ({
+  start: monthStart(date),
+  end: monthStart(date, 1),
+  isYear: false,
+});
+
 interface Props {
   role: RoleCode;
   unitIds: number[];
@@ -49,17 +57,17 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
   const staff = role !== "VIEWER";
   const [tab, setTab] = useState<Tab>("calendar");
   const [selectedDate, setSelectedDate] = useState(today);
-  const [month, setMonth] = useState(monthStart(today));
+  const [period, setPeriod] = useState(() => monthOf(today));
   // Hidden rather than shown units, so new or deactivated ones are never lost silently.
   const [hiddenUnits, setHiddenUnits] = useState<number[]>([]);
   const [statuses, setStatuses] = useState(staff ? DEFAULT_STATUSES : ["APPROVED" as const]);
   const [dialog, setDialog] = useState<Dialog>(null);
 
   const master = useSWR<MasterData, Error>("/api/master-data");
+  const holidays = useMemo(() => holidayMap(master.data?.holidays), [master.data?.holidays]);
   // Wide enough for the days a month grid or a week view shows outside the month.
-  const nextMonth = monthStart(month, 1);
   const bookings = useSWR<BookingDto[], Error>(
-    bookingsUrl(addDays(month, -7), addDays(nextMonth, 14)),
+    bookingsUrl(addDays(period.start, -7), addDays(period.end, 14)),
     { keepPreviousData: true, refreshInterval: 60_000 },
   );
   const queue = useSWR<BookingDto[], Error>(staff ? "/api/bookings/queue" : null, {
@@ -71,19 +79,19 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
     [hiddenUnits, statuses],
   );
   const visible = useMemo(() => (bookings.data ?? []).filter(matches), [bookings.data, matches]);
-  const inMonth = useMemo(
+  const inPeriod = useMemo(
     () =>
       bookings.data?.filter(
-        (b) => dateKey(b.startAt) < nextMonth && lastDateKey(b.endAt) >= month,
+        (b) => dateKey(b.startAt) < period.end && lastDateKey(b.endAt) >= period.start,
       ),
-    [bookings.data, month, nextMonth],
+    [bookings.data, period],
   );
   const waiting = (queue.data ?? []).filter(
     (b) => b.status === "PENDING" || b.status === "REVISION",
   ).length;
 
-  const showRange = useCallback((start: string, end: string) => {
-    setMonth(monthStart(start));
+  const showRange = useCallback((start: string, end: string, isYear: boolean) => {
+    setPeriod(isYear ? { start, end, isYear } : monthOf(start));
     // Paging the calendar moves the agenda along with it.
     setSelectedDate((current) => {
       if (current >= start && current < end) return current;
@@ -101,12 +109,13 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
 
   return (
     <div className="space-y-4">
-      <KpiCards
-        bookings={inMonth}
-        month={month}
-        staff={staff}
-        onSelect={(status) => setStatuses(status ? [status] : staff ? STAFF_STATUSES : ["APPROVED"])}
-      />
+      {staff && (
+        <KpiCards
+          bookings={inPeriod}
+          period={period}
+          onSelect={(status) => setStatuses(status ? [status] : STAFF_STATUSES)}
+        />
+      )}
 
       <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -202,17 +211,25 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
               </button>
             ))}
           </div>
-          {staff && (
-            <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-3 rounded-sm bg-indigo-600" /> สีทึบ = อนุมัติแล้ว
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2.5 w-3 rounded-sm border border-dashed border-indigo-600 bg-indigo-50" />
-                เส้นประ = รออนุมัติ
-              </span>
-            </div>
-          )}
+          <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-3 rounded-sm border border-slate-300 bg-slate-100" /> เสาร์-อาทิตย์
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-3 rounded-sm border border-rose-300 bg-rose-50" /> วันหยุดราชการ
+            </span>
+            {staff && (
+              <>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-3 rounded-sm bg-indigo-600" /> สีทึบ = อนุมัติแล้ว
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="h-2.5 w-3 rounded-sm border border-dashed border-indigo-600 bg-indigo-50" />
+                  เส้นประ = รออนุมัติ
+                </span>
+              </>
+            )}
+          </div>
         </div>
       </section>
 
@@ -230,6 +247,7 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
           <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 lg:col-span-8">
             <EventCalendar
               bookings={visible}
+              holidays={holidays}
               selectedDate={selectedDate}
               canBook={staff && !!master.data}
               onSelectDate={setSelectedDate}
@@ -243,6 +261,7 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
             bookings={visible}
             loading={!bookings.data && !bookings.error}
             date={selectedDate}
+            holiday={holidays.get(selectedDate)}
             today={today}
             canBook={staff && !!master.data}
             onDateChange={setSelectedDate}
@@ -252,7 +271,7 @@ export function CalendarWorkspace({ role, unitIds, today }: Props) {
           />
         </div>
       )}
-      {tab === "list" && <ListView month={month} matches={matches} onOpen={openDetail} />}
+      {tab === "list" && <ListView period={period} matches={matches} onOpen={openDetail} />}
       {tab === "queue" && (
         <QueueView
           isAdmin={role === "ADMIN"}

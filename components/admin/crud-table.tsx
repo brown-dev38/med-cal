@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusOutlined } from "@ant-design/icons";
-import { Button, Empty, Form, Modal, Table, Tag, type TableColumnsType } from "antd";
+import { Button, Empty, Form, Modal, Popconfirm, Table, Tag, type TableColumnsType } from "antd";
 import { useState, type ReactNode } from "react";
 import { useAction } from "@/components/use-action";
 import type { ActionResult } from "@/lib/types";
@@ -14,30 +14,20 @@ interface Props<Row extends { id: number }, Input extends object> {
   /** Form values for a row, or for a new record when `row` is null. */
   toForm: (row: Row | null) => Partial<Input>;
   save: (id: number | null, input: Input) => Promise<ActionResult<void>>;
+  /** Adds a delete button to every row. */
+  remove?: (id: number) => Promise<ActionResult<void>>;
   children: (row: Row | null) => ReactNode;
 }
 
-/** List + create/edit dialog shared by the three master-data pages. */
+/** List + create/edit dialog shared by the master-data pages. */
 export function CrudTable<Row extends { id: number }, Input extends object>(
   p: Props<Row, Input>,
 ) {
-  const [form] = Form.useForm<Input>();
   const [editing, setEditing] = useState<{ row: Row | null } | null>(null);
   const { run, pending, message } = useAction();
 
-  async function onFinish(values: Input) {
-    const result = await run(() => p.save(editing?.row?.id ?? null, values));
-    if (result.ok) {
-      message.success(`บันทึก${p.noun}แล้ว`);
-      setEditing(null);
-      return;
-    }
-    form.setFields(
-      Object.entries(result.fieldErrors ?? {}).map(([name, error]) => ({
-        name: name.split(".")[0] as never,
-        errors: [error],
-      })),
-    );
+  async function onRemove(id: number) {
+    if ((await run(() => p.remove!(id))).ok) message.success(`ลบ${p.noun}แล้ว`);
   }
 
   return (
@@ -61,36 +51,76 @@ export function CrudTable<Row extends { id: number }, Input extends object>(
             title: "จัดการ",
             align: "right",
             render: (_, row) => (
-              <Button type="link" size="small" onClick={() => setEditing({ row })}>
-                แก้ไข
-              </Button>
+              <>
+                <Button type="link" size="small" onClick={() => setEditing({ row })}>
+                  แก้ไข
+                </Button>
+                {p.remove && (
+                  <Popconfirm
+                    title={`ลบ${p.noun}นี้?`}
+                    okText="ลบ"
+                    cancelText="ยกเลิก"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={() => onRemove(row.id)}
+                  >
+                    <Button type="link" size="small" danger disabled={pending}>
+                      ลบ
+                    </Button>
+                  </Popconfirm>
+                )}
+              </>
             ),
           },
         ]}
       />
       {editing && (
-        <Modal
-          open
-          title={editing.row ? `แก้ไข${p.noun}` : `เพิ่ม${p.noun}`}
-          okText="บันทึก"
-          cancelText="ปิด"
-          confirmLoading={pending}
-          onOk={form.submit}
-          onCancel={() => setEditing(null)}
-        >
-          <Form
-            key={editing.row?.id ?? "new"}
-            form={form}
-            layout="vertical"
-            preserve={false}
-            initialValues={p.toForm(editing.row)}
-            onFinish={onFinish}
-          >
-            {p.children(editing.row)}
-          </Form>
-        </Modal>
+        <EditModal key={editing.row?.id ?? "new"} {...p} row={editing.row} onClose={() => setEditing(null)} />
       )}
     </section>
+  );
+}
+
+/** Mounted for one record at a time, because a reused form keeps the previous record's values. */
+function EditModal<Row extends { id: number }, Input extends object>({
+  row, onClose, ...p
+}: Props<Row, Input> & { row: Row | null; onClose: () => void }) {
+  const [form] = Form.useForm<Input>();
+  const { run, pending, message } = useAction();
+
+  async function onFinish(values: Input) {
+    const result = await run(() => p.save(row?.id ?? null, values));
+    if (result.ok) {
+      message.success(`บันทึก${p.noun}แล้ว`);
+      onClose();
+      return;
+    }
+    form.setFields(
+      Object.entries(result.fieldErrors ?? {}).map(([name, error]) => ({
+        name: name.split(".")[0] as never,
+        errors: [error],
+      })),
+    );
+  }
+
+  return (
+    <Modal
+      open
+      title={row ? `แก้ไข${p.noun}` : `เพิ่ม${p.noun}`}
+      okText="บันทึก"
+      cancelText="ปิด"
+      confirmLoading={pending}
+      onOk={form.submit}
+      onCancel={onClose}
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={p.toForm(row)}
+        onFinish={onFinish}
+      >
+        {p.children(row)}
+      </Form>
+    </Modal>
   );
 }
 

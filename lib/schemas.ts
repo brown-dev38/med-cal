@@ -87,6 +87,9 @@ export const locationSchema = z.object({
 });
 export type LocationInput = z.input<typeof locationSchema>;
 
+export const holidaySchema = z.object({ date, name: text(150, "ชื่อวันหยุด") });
+export type HolidayInput = z.input<typeof holidaySchema>;
+
 // bcrypt only reads the first 72 bytes, and a Thai character takes three.
 const password = z
   .string()

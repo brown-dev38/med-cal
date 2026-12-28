@@ -14,13 +14,15 @@ interface Props {
   bookings: BookingDto[];
   now: number;
   date: string;
+  /** Name of the public holiday on `date`. */
+  holiday?: string;
   /** Page chosen by hand. Without it, a busy day turns its own pages as `now` ticks. */
   page: number | null;
   onPage: (page: number) => void;
   onOpen: (id: number) => void;
 }
 
-export function AgendaPanel({ bookings, now, date, page, onPage, onOpen }: Props) {
+export function AgendaPanel({ bookings, now, date, holiday, page, onPage, onOpen }: Props) {
   const pages = agendaPages(bookings, now, date);
   const isToday = date === dateKey(new Date(now));
   // Bookings can be cancelled while somebody is on the last page.
@@ -51,6 +53,7 @@ export function AgendaPanel({ bookings, now, date, page, onPage, onOpen }: Props
           )}
         </div>
       </div>
+      {holiday && <p className="truncate text-[1.1em] font-semibold text-red-600">{holiday}</p>}
       {!total && (
         <p className="rounded-[0.6em] bg-slate-50 px-[1em] py-[0.8em] text-[1.1em] text-slate-600">
           {isToday ? "วันนี้ไม่มีกิจกรรม" : "ไม่มีกิจกรรมในวันนี้"}

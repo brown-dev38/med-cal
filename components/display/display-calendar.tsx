@@ -9,12 +9,14 @@ import "@fullcalendar/react/skeleton.css";
 import "@fullcalendar/react/themes/classic/theme.css";
 import "@fullcalendar/react/themes/classic/palette.css";
 import { memo, useMemo } from "react";
+import { dayBackground, dayNumberColor, type Holidays } from "@/components/calendar/day-style";
 import { toEvents } from "@/components/calendar/events";
 import { dateKey, TIME_ZONE, timeKey } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
 
 interface Props {
   bookings: BookingDto[];
+  holidays: Holidays;
   /** First day of the month on screen. */
   month: string;
   today: string;
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** Month grid that fills its container. Text is sized in --tv, see globals.css. */
-function DisplayCalendar({ bookings, month, today, selected, onSelectDate, onOpen }: Props) {
+function DisplayCalendar({ bookings, holidays, month, today, selected, onSelectDate, onOpen }: Props) {
   const events = useMemo(() => toEvents(bookings), [bookings]);
   return (
     <FullCalendar
@@ -65,20 +67,32 @@ function DisplayCalendar({ bookings, month, today, selected, onSelectDate, onOpe
           </div>
         );
       }}
-      dayCellTopContent={({ date, dayNumberText }) => (
-        <span
-          className={`flex h-[1.7em] min-w-[1.7em] items-center justify-center rounded-full text-[length:calc(var(--tv)*1.05)] font-bold ${
-            dateKey(date) === today ? "bg-indigo-600 text-white" : ""
-          }`}
-        >
-          {dayNumberText}
-        </span>
-      )}
-      dayCellClass={({ date }) =>
-        `cursor-pointer ${
-          dateKey(date) === selected ? "bg-indigo-50 ring-[0.15em] ring-inset ring-indigo-500" : ""
-        }`
-      }
+      dayCellTopInnerClass="w-full min-w-0"
+      dayCellTopContent={({ date, dayNumberText }) => {
+        const key = dateKey(date);
+        return (
+          <span className="flex w-full min-w-0 items-center gap-[0.3em]">
+            <span className="min-w-0 flex-1 truncate text-left text-[length:calc(var(--tv)*0.9)] font-semibold text-red-600">
+              {holidays.get(key)}
+            </span>
+            <span
+              className={`flex h-[1.7em] min-w-[1.7em] items-center justify-center rounded-full text-[length:calc(var(--tv)*1.05)] font-bold ${
+                key === today ? "bg-indigo-600 text-white" : dayNumberColor(key, holidays)
+              }`}
+            >
+              {dayNumberText}
+            </span>
+          </span>
+        );
+      }}
+      dayCellClass={({ date }) => {
+        const key = dateKey(date);
+        return `cursor-pointer ${
+          key === selected
+            ? "bg-indigo-50 ring-[0.15em] ring-inset ring-indigo-500"
+            : dayBackground(key, holidays)
+        }`;
+      }}
       dateClick={({ date, dateStr }) => onSelectDate(dateStr ? dateStr.slice(0, 10) : dateKey(date))}
       eventClick={({ event, jsEvent }) => {
         jsEvent.preventDefault();

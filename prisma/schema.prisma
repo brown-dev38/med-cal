@@ -80,6 +80,15 @@ model Location {
   @@map("locations")
 }
 
+/// A calendar date in Thailand, not an instant. Two holidays on one day share a row.
+model Holiday {
+  id   Int      @id @default(autoincrement())
+  date DateTime @unique @db.Date
+  name String   @db.VarChar(150)
+
+  @@map("holidays")
+}
+
 /// start_at / end_at are UTC instants describing the half-open range [start, end).
 model ActivityBooking {
   id             Int           @id @default(autoincrement())

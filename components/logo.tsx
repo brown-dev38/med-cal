@@ -1,9 +1,13 @@
-"use client";
+import Image from "next/image";
 
-import { CalendarOutlined } from "@ant-design/icons";
-
-export const Logo = () => (
-  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-lg text-white shadow-sm">
-    <CalendarOutlined />
-  </span>
+/** The faculty's emblem. `className` sets its size; the text beside it says the name. */
+export const Logo = ({ className = "h-11 w-11" }: { className?: string }) => (
+  <Image
+    src="/medicine-logo.png"
+    alt=""
+    width={96}
+    height={96}
+    loading="eager"
+    className={`shrink-0 object-contain ${className}`}
+  />
 );
