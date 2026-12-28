@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# med-cal — ระบบจัดตารางกิจกรรมงานวิชาการ
 
-## Getting Started
+Next.js 16 (App Router) · Prisma 7 · MySQL · Ant Design 6 · Tailwind CSS 4 · FullCalendar 7
 
-First, run the development server:
+## ติดตั้ง
+
+ต้องมี Node.js 24 และ MySQL 8.4 ขึ้นไป บัญชี MySQL ที่ใช้พัฒนาต้องมีสิทธิ์สร้างฐานข้อมูล
 
 ```bash
+npm install
+cp .env.example .env      # แล้วแก้ค่าในไฟล์ .env
+npm run db:migrate        # สร้างฐานข้อมูลและตาราง
+npm run db:seed           # ข้อมูลตัวอย่าง (เฉพาะเครื่องพัฒนา)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+บัญชีตัวอย่าง ใช้รหัสผ่านจาก `SEED_PASSWORD`
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| อีเมล | บทบาท |
+|---|---|
+| admin@example.com | ผู้ดูแลระบบ |
+| student@example.com | นักวิชาการ งานนิสิต |
+| eval@example.com | นักวิชาการ งานวัดผลประเมินผล |
+| viewer@example.com | ผู้ชม |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+ผู้ที่ไม่ได้เข้าสู่ระบบเปิด `/calendar` ได้ในสิทธิ์ผู้ชม
 
-## Learn More
+## แสดงบนจอทีวี
 
-To learn more about Next.js, take a look at the following resources:
+เปิด `/display` (หรือกดปุ่ม "จอทีวี" ในหน้าปฏิทิน) แล้วขยับเมาส์และกด "เต็มจอ" ไม่ต้องเข้าสู่ระบบ
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- แสดงเฉพาะกิจกรรมที่อนุมัติแล้ว แม้เบราว์เซอร์จะเข้าสู่ระบบเป็นผู้ดูแลอยู่
+- อัปเดตเองทุก 1 นาที และเปลี่ยนวัน/เดือนเองตามเวลาของเซิร์ฟเวอร์
+- กดวันที่เพื่อดูกิจกรรมของวันนั้น กดกิจกรรมเพื่อดูรายละเอียด และเลื่อนเดือนได้ (เมาส์หรือจอสัมผัส) ถ้าไม่มีใครใช้ 1 นาที จอจะกลับมาที่วันนี้เอง
+- ถ้าเน็ตหลุดจะคงข้อมูลเดิมไว้ ขึ้น "ขาดการเชื่อมต่อ" และลองใหม่ทุก 30 วินาที
+- ระบบขอให้จอไม่ดับเองได้เฉพาะเมื่อเปิดผ่าน HTTPS และเบราว์เซอร์รองรับ ควรปิดโหมดพักจอของทีวีด้วย
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## คำสั่ง
 
-## Deploy on Vercel
+| คำสั่ง | หน้าที่ |
+|---|---|
+| `npm run typecheck` / `npm run lint` | ตรวจ type และรูปแบบโค้ด |
+| `npm test` | unit test |
+| `npm run test:integration` | ทดสอบกับ MySQL จริง **ล้างข้อมูลใน `TEST_DATABASE_URL` ทุกครั้ง** |
+| `npm run build` และ `npm start` | รันแบบ production (ใช้ `npx prisma migrate deploy` แทน `db:migrate`) |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## โครงสร้าง
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `lib/` กฎธุรกิจและการเข้าถึงข้อมูล ตรวจสิทธิ์ที่นี่ทุกครั้ง
+- `app/actions/` Server Actions สำหรับเขียนข้อมูล
+- `app/api/` Route Handlers สำหรับอ่านข้อมูลและไฟล์แนบ
+- `components/` ส่วนติดต่อผู้ใช้
+
+## ข้อควรรู้
+
+- **เวลา** เก็บในฐานข้อมูลเป็น UTC และแปลงเป็น Asia/Bangkok ใน `lib/time.ts` ที่เดียว ถ้าเปิดตารางโดยตรงจะเห็นเวลาช้ากว่าไทย 7 ชั่วโมง
+- **ช่วงเวลา** เป็นแบบไม่รวมปลาย กิจกรรมเต็มวันจบที่ 00:00 น. ของวันถัดไป จึงส่งให้ FullCalendar ได้โดยไม่ต้องบวกวัน
+- **การอนุมัติ** ล็อกแถวการจองแล้วแถวสถานที่ (`SELECT … FOR UPDATE`) การอนุมัติห้องเดียวกันพร้อมกันจึงผ่านได้เพียงรายการเดียว
+- **ไฟล์แนบ** อยู่ใน `storage/uploads` ต้องสำรองข้อมูลโฟลเดอร์นี้คู่กับฐานข้อมูล
+- **production ต้องใช้ HTTPS** เพราะ cookie ของ session ตั้งเป็น `Secure`
+- **Prisma** ล็อกไว้ที่ 7.10.1 เพราะ Prisma 8 ยังรองรับ MySQL แบบ Early Access

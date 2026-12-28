@@ -1,26 +1,33 @@
+/* antd sits between Tailwind's reset and its utilities, so utilities win. */
+@layer theme, base, antd, components, utilities;
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --font-sans: var(--font-thai), system-ui, sans-serif;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-slate-50);
+  color: var(--color-slate-800);
+}
+
+/* FullCalendar: match the app's light toolbar and indigo accent. */
+.med-calendar {
+  --fc-classic-button: #fff;
+  --fc-classic-button-border: var(--color-slate-200);
+  --fc-classic-button-strong: var(--color-indigo-50);
+  --fc-classic-button-strong-border: var(--color-indigo-300);
+  --fc-classic-button-outline: rgb(99 102 241 / 0.4);
+  --fc-classic-button-foreground: var(--color-slate-700);
+  --fc-classic-primary: var(--color-indigo-600);
+  --fc-classic-today: transparent;
+  --fc-classic-border: var(--color-slate-200);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+}
+
+/* TV screen: the calendar theme sets fixed pixel sizes, so its text uses this unit instead of em. */
+.tv-screen {
+  --tv: min(1vw, 1.78vh);
+  font-size: var(--tv);
 }

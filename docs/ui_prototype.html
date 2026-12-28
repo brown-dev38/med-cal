@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจัดตารางกิจกรรมงานวิชาการ — UI Prototype</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Thai', 'Sarabun', system-ui, -apple-system, sans-serif;
+    }
+    .event-pill {
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .event-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    }
+    .status-dashed {
+      border-style: dashed !important;
+      border-width: 1.5px !important;
+    }
+    .status-muted {
+      opacity: 0.62;
+      text-decoration: line-through;
+    }
+    .day-cell:hover .add-hint {
+      opacity: 1;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .modal-panel {
+      animation: fadeIn 0.16s ease-out;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">ปฏิทินกิจกรรมงานวิชาการ</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block truncate">ระบบจองกิจกรรมและอนุมัติตามหน่วยงาน (UI Prototype)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Role Switcher -->
+        <div class="flex items-center gap-1.5 bg-slate-100 rounded-lg p-1 text-xs">
+          <span class="hidden md:inline text-slate-500 pl-2 pr-1">มุมมอง:</span>
+          <select id="roleSelect" class="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 cursor-pointer">
+            <option value="ADMIN">Admin (หัวหน้างานวิชาการ)</option>
+            <option value="OFFICER_STUDENT">นักวิชาการ (งานนิสิต)</option>
+            <option value="OFFICER_EVAL">นักวิชาการ (งานวัดผล)</option>
+            <option value="VIEWER">ผู้ชมทั่วไป (Viewer)</option>
+          </select>
+        </div>
+
+        <button id="openNewBookingBtn" type="button" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-3 sm:px-4 py-2 rounded-lg shadow-sm transition cursor-pointer">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">จองกิจกรรม</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-4">
+
+    <!-- KPI Cards & Navigation Tabs -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <button type="button" data-kpi-filter="ALL" class="kpi-card bg-white border border-slate-200 rounded-xl p-3.5 text-left hover:border-indigo-300 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">กิจกรรมทั้งหมดเดือนนี้</span>
+          <span class="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center"><i data-lucide="layers" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiTotal" class="text-2xl font-bold text-slate-900 mt-1.5">0</div>
+      </button>
+      <button type="button" data-kpi-filter="APPROVED" class="kpi-card bg-white border border-slate-200 rounded-xl p-3.5 text-left hover:border-emerald-300 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">อนุมัติแล้ว</span>
+          <span class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiApproved" class="text-2xl font-bold text-emerald-600 mt-1.5">0</div>
+      </button>
+      <button type="button" data-kpi-filter="PENDING" class="kpi-card bg-white border border-slate-200 rounded-xl p-3.5 text-left hover:border-amber-300 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">รออนุมัติ</span>
+          <span class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="clock" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiPending" class="text-2xl font-bold text-amber-600 mt-1.5">0</div>
+      </button>
+      <button type="button" data-kpi-filter="REVISION" class="kpi-card bg-white border border-slate-200 rounded-xl p-3.5 text-left hover:border-orange-300 transition shadow-sm cursor-pointer">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500">ส่งกลับแก้ไข</span>
+          <span class="w-7 h-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></span>
+        </div>
+        <div id="kpiRevision" class="text-2xl font-bold text-orange-600 mt-1.5">0</div>
+      </button>
+    </div>
+
+    <!-- Filter Bar + View Switcher -->
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Unit Filter Pills -->
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 flex items-center gap-1 mr-1">
+            <i data-lucide="filter" class="w-3.5 h-3.5"></i> งานกิจกรรม:
+          </span>
+          <div id="unitFilters" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- View Mode Tabs -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-lg self-start lg:self-auto shrink-0">
+          <button type="button" data-view="calendar" class="view-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i> ปฏิทิน
+          </button>
+          <button type="button" data-view="list" class="view-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">
+            <i data-lucide="list" class="w-3.5 h-3.5"></i> รายการ
+          </button>
+          <button type="button" data-view="queue" id="queueTabBtn" class="view-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer">
+            <i data-lucide="inbox" class="w-3.5 h-3.5"></i>
+            <span id="queueTabLabel">คิวรออนุมัติ</span>
+            <span id="queueBadge" class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Status Filter Row & Legend -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-slate-100">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-slate-500 mr-1">สถานะ:</span>
+          <div id="statusFilters" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-2.5 rounded-sm bg-indigo-600 inline-block"></span> สีทึบ = อนุมัติแล้ว</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-2.5 rounded-sm border border-dashed border-indigo-600 bg-indigo-50 inline-block"></span> เส้นประ = รออนุมัติ</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calendar View Container (2-Column Split: Calendar + Daily Side Panel) -->
+    <section id="calendarView" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: Calendar Grid -->
+      <div class="lg:col-span-8 xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <!-- Calendar Toolbar -->
+        <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="prevMonthBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer" aria-label="เดือนก่อนหน้า">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button id="todayBtn" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer">
+              วันนี้
+            </button>
+            <button id="nextMonthBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer" aria-label="เดือนถัดไป">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <h2 id="currentMonthTitle" class="text-base sm:text-lg font-bold text-slate-900">ธันวาคม 2569</h2>
+          <div class="text-xs text-slate-500 hidden sm:block">คลิกวันเพื่อดูรายละเอียดด้านขวา</div>
+        </div>
+
+        <!-- Day-of-week Header -->
+        <div class="grid grid-cols-7 bg-slate-50 border-b border-slate-200 text-center text-xs font-semibold text-slate-500">
+          <div class="py-2.5 text-rose-500">อา.</div>
+          <div class="py-2.5">จ.</div>
+          <div class="py-2.5">อ.</div>
+          <div class="py-2.5">พ.</div>
+          <div class="py-2.5">พฤ.</div>
+          <div class="py-2.5">ศ.</div>
+          <div class="py-2.5 text-indigo-500">ส.</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-slate-200"></div>
+      </div>
+
+      <!-- Right: Daily Agenda Side Panel -->
+      <aside class="lg:col-span-4 xl:col-span-4 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col lg:sticky lg:top-20">
+        <!-- Side Panel Header -->
+        <div class="px-4 py-3.5 border-b border-slate-200 bg-slate-50/70">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-600">
+              <i data-lucide="calendar-check-2" class="w-3.5 h-3.5"></i> รายละเอียดประจำวัน
+            </span>
+            <span id="dailyCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">0 กิจกรรม</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 id="dailyPanelTitle" class="text-base font-bold text-slate-900 leading-tight">24 ธันวาคม 2569</h3>
+              <p id="dailyPanelSubtitle" class="text-[11px] text-slate-500 mt-0.5">วันพฤหัสบดี</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="prevDayBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer" title="วันก่อนหน้า" aria-label="วันก่อนหน้า">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button id="nextDayBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer" title="วันถัดไป" aria-label="วันถัดไป">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daily Events List -->
+        <div id="dailyAgendaList" class="p-3.5 space-y-2.5 max-h-[460px] overflow-y-auto"></div>
+
+        <!-- Quick Add Action Footer -->
+        <div id="dailyAddFooter" class="p-3.5 border-t border-slate-100 bg-slate-50/50">
+          <button id="dailyAddBookingBtn" type="button" class="w-full inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-sm transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span id="dailyAddBtnLabel">จองกิจกรรมในวันนี้</span>
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- List View Container -->
+    <section id="listView" class="hidden bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <h2 class="text-sm sm:text-base font-bold text-slate-900">รายการกิจกรรมทั้งหมดตามตัวกรอง</h2>
+        <div class="relative">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+          <input id="listSearchInput" type="text" placeholder="ค้นหาชื่อกิจกรรม/สถานที่..." class="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/30 w-48 sm:w-64" />
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wide text-slate-500">
+              <th class="px-4 py-3 font-semibold">วันที่ / เวลา</th>
+              <th class="px-4 py-3 font-semibold">กิจกรรม</th>
+              <th class="px-4 py-3 font-semibold">งานกิจกรรม</th>
+              <th class="px-4 py-3 font-semibold">สถานที่</th>
+              <th class="px-4 py-3 font-semibold">สถานะ</th>
+              <th class="px-4 py-3 font-semibold text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="listTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Approval Queue View Container -->
+    <section id="queueView" class="hidden bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="queueHeading" class="text-sm sm:text-base font-bold text-slate-900">คิวรออนุมัติการจองกิจกรรม</h2>
+          <p id="queueSubheading" class="text-xs text-slate-500 mt-0.5">ตรวจสอบรายละเอียดและอนุมัติ/ส่งกลับแก้ไขได้ทันที</p>
+        </div>
+      </div>
+      <div id="queueList" class="divide-y divide-slate-100"></div>
+    </section>
+
+  </main>
+
+  <!-- Event Detail Modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
+    <div class="modal-panel bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+      <div id="detailHeaderBar" class="h-1.5 w-full bg-indigo-600"></div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5 mb-2">
+              <span id="detailUnitBadge" class="px-2.5 py-0.5 rounded-full text-xs font-medium text-white"></span>
+              <span id="detailStatusBadge" class="px-2 py-0.5 rounded-md border text-xs font-medium"></span>
+            </div>
+            <h3 id="detailTitle" class="text-lg font-bold text-slate-900 leading-snug"></h3>
+          </div>
+          <button id="closeDetailModal" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+
+        <div class="space-y-2.5 text-sm text-slate-600">
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="calendar-days" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            <span id="detailDateTime"></span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="map-pin" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            <span id="detailLocation"></span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            <span id="detailCreator"></span>
+          </div>
+          <div id="detailDescBox" class="rounded-lg bg-slate-50 border border-slate-100 p-3 text-xs leading-relaxed text-slate-600"></div>
+          <div id="detailAdminNoteBox" class="hidden rounded-lg bg-orange-50 border border-orange-200 p-3 text-xs text-orange-800"></div>
+        </div>
+
+        <!-- Admin Approval Actions -->
+        <div id="adminActionPanel" class="hidden pt-4 border-t border-slate-100 space-y-3">
+          <div>
+            <label for="adminNoteInput" class="block text-xs font-medium text-slate-700 mb-1">หมายเหตุถึงนักวิชาการ (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)</label>
+            <textarea id="adminNoteInput" rows="2" placeholder="ระบุเหตุผลหรือข้อเสนอแนะ..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></textarea>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <button id="btnRejectBooking" type="button" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium transition cursor-pointer">
+              ไม่อนุมัติ
+            </button>
+            <button id="btnRevisionBooking" type="button" class="px-3 py-1.5 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-medium transition cursor-pointer">
+              ส่งกลับแก้ไข
+            </button>
+            <button id="btnApproveBooking" type="button" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition cursor-pointer">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i> อนุมัติการจอง
+            </button>
+          </div>
+        </div>
+
+        <!-- Officer Edit Actions -->
+        <div id="officerActionPanel" class="hidden pt-4 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button id="btnCancelBooking" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+            ยกเลิกกิจกรรม
+          </button>
+          <button id="btnEditBooking" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium transition cursor-pointer">
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> แก้ไข / ส่งขออนุมัติใหม่
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create / Edit Booking Modal -->
+  <div id="bookingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
+    <div class="modal-panel bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="bookingModalTitle" class="text-base font-bold text-slate-900">จองกิจกรรมใหม่</h3>
+        <button id="closeBookingModal" type="button" class="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="bookingForm" class="p-5 space-y-3.5">
+        <input type="hidden" id="editBookingId" />
+
+        <div>
+          <label for="inputTitle" class="block text-xs font-semibold text-slate-700 mb-1">ชื่อกิจกรรม <span class="text-rose-500">*</span></label>
+          <input id="inputTitle" type="text" required placeholder="เช่น ปฐมนิเทศนิสิตชั้นปีที่ 1" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="inputUnit" class="block text-xs font-semibold text-slate-700 mb-1">งานกิจกรรม <span class="text-rose-500">*</span></label>
+            <select id="inputUnit" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></select>
+          </div>
+          <div>
+            <label for="inputLocation" class="block text-xs font-semibold text-slate-700 mb-1">สถานที่ / ห้องประชุม <span class="text-rose-500">*</span></label>
+            <select id="inputLocation" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
+              <option value="ห้องประชุมใหญ่ ชั้น 3">ห้องประชุมใหญ่ ชั้น 3</option>
+              <option value="ห้องประชุมย่อย B">ห้องประชุมย่อย B</option>
+              <option value="ห้องสอบคอมพิวเตอร์ 201">ห้องสอบคอมพิวเตอร์ 201</option>
+              <option value="ลานกิจกรรมอาคารคณะ">ลานกิจกรรมอาคารคณะ</option>
+              <option value="ออนไลน์ (Zoom)">ออนไลน์ (Zoom)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label for="inputDate" class="block text-xs font-semibold text-slate-700 mb-1">วันที่ <span class="text-rose-500">*</span></label>
+            <input id="inputDate" type="date" required class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div id="startTimeWrap">
+            <label for="inputStartTime" class="block text-xs font-semibold text-slate-700 mb-1">เวลาเริ่ม</label>
+            <input id="inputStartTime" type="time" value="09:00" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+          <div id="endTimeWrap">
+            <label for="inputEndTime" class="block text-xs font-semibold text-slate-700 mb-1">เวลาสิ้นสุด</label>
+            <input id="inputEndTime" type="time" value="12:00" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+          <input id="inputAllDay" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          กิจกรรมเต็มวัน (All-day event)
+        </label>
+
+        <!-- Live Conflict Warning -->
+        <div id="conflictWarning" class="hidden rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <div id="conflictWarningText"></div>
+        </div>
+
+        <!-- Re-approval Notice when editing an Approved event -->
+        <div id="reapprovalNotice" class="hidden rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-xs text-indigo-800 flex items-start gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+          <span>หากแก้ไขวัน เวลา หรือสถานที่ของกิจกรรมที่อนุมัติแล้ว ระบบจะปรับสถานะกลับเป็น <strong>รออนุมัติ</strong> เพื่อให้ Admin ตรวจสอบซ้ำ</span>
+        </div>
+
+        <div>
+          <label for="inputDesc" class="block text-xs font-semibold text-slate-700 mb-1">รายละเอียดเพิ่มเติม</label>
+          <textarea id="inputDesc" rows="2" placeholder="ระบุวัตถุประสงค์ กลุ่มเป้าหมาย หรือหมายเหตุ..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button id="cancelBookingFormBtn" type="button" class="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer">
+            ยกเลิก
+          </button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            <i data-lucide="send" class="w-3.5 h-3.5"></i>
+            <span id="submitBookingLabel">ส่งขออนุมัติ</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Conflict Comparison Modal -->
+  <div id="conflictModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]">
+    <div class="modal-panel bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-4 border-b border-amber-200 bg-amber-50 flex items-start justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-amber-950">พบกิจกรรมที่สถานที่และเวลาชนกัน</h3>
+            <p id="conflictModalSubtitle" class="text-xs text-amber-800 mt-0.5">เปรียบเทียบรายการที่ทับซ้อนเพื่อตัดสินใจอนุมัติหรือส่งกลับแก้ไข</p>
+          </div>
+        </div>
+        <button id="closeConflictModal" type="button" class="p-1 rounded-lg text-amber-700/70 hover:bg-amber-100 hover:text-amber-900 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5">รายการที่เลือก</div>
+          <div id="conflictSourceCard"></div>
+        </div>
+        <div>
+          <div id="conflictOthersHeading" class="text-[11px] font-semibold uppercase tracking-wide text-rose-600 mb-1.5">รายการที่เวลาชนกัน</div>
+          <div id="conflictOthersList" class="space-y-2.5"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-end">
+        <button id="closeConflictModalBtn" type="button" class="px-4 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 cursor-pointer">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-[60] flex items-center gap-2 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    const UNITS = [
+      { id: 'u-student', code: 'STUDENT', name: 'งานนิสิต', color: '#2563eb' },
+      { id: 'u-eval', code: 'EVAL', name: 'งานวัดผลประเมินผล', color: '#7c3aed' },
+      { id: 'u-reg', code: 'REG', name: 'งานทะเบียนและตารางสอน', color: '#0d9488' },
+      { id: 'u-qa', code: 'QA', name: 'งานประกันคุณภาพ', color: '#e11d48' },
+    ];
+
+    const STATUS_META = {
+      APPROVED: { label: 'อนุมัติแล้ว', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      PENDING: { label: 'รออนุมัติ', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      REVISION: { label: 'ส่งกลับแก้ไข', badge: 'bg-orange-50 text-orange-700 border-orange-200' },
+      REJECTED: { label: 'ไม่อนุมัติ', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
+      CANCELLED: { label: 'ยกเลิกแล้ว', badge: 'bg-slate-100 text-slate-500 border-slate-200' },
+    };
+
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+
+    const THAI_DAYS = [
+      'วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'
+    ];
+
+    const state = {
+      role: 'ADMIN',
+      view: 'calendar',
+      currentYear: 2026,
+      currentMonth: 11, // December (0-indexed)
+      selectedDate: '2026-12-24',
+      selectedUnits: UNITS.map(u => u.id),
+      selectedStatuses: ['APPROVED', 'PENDING', 'REVISION'],
+      searchQuery: '',
+      activeBookingId: null,
+      bookings: [
+        {
+          id: 'b1',
+          title: 'ปฐมนิเทศนิสิตชั้นปีที่ 1',
+          unitId: 'u-student',
+          date: '2026-12-03',
+          startTime: '08:30',
+          endTime: '12:00',
+          isAllDay: false,
+          location: 'ห้องประชุมใหญ่ ชั้น 3',
+          description: 'กิจกรรมต้อนรับนิสิตใหม่ แนะนำระบบการเรียนและสวัสดิการนิสิต',
+          status: 'APPROVED',
+          createdBy: 'นักวิชาการ (งานนิสิต)',
+          ownerRole: 'OFFICER_STUDENT',
+          adminNote: ''
+        },
+        {
+          id: 'b2',
+          title: 'ประชุมคณะกรรมการออกข้อสอบ',
+          unitId: 'u-eval',
+          date: '2026-12-08',
+          startTime: '13:30',
+          endTime: '16:00',
+          isAllDay: false,
+          location: 'ห้องประชุมย่อย B',
+          description: 'ทบทวนพิมพ์เขียวข้อสอบปลายภาคและตรวจสอบความตรงเชิงเนื้อหา',
+          status: 'APPROVED',
+          createdBy: 'นักวิชาการ (งานวัดผล)',
+          ownerRole: 'OFFICER_EVAL',
+          adminNote: ''
+        },
+        {
+          id: 'b3',
+          title: 'สอบปฏิบัติ OSCE ชั้นปีที่ 3',
+          unitId: 'u-eval',
+          date: '2026-12-14',
+          startTime: '08:00',
+          endTime: '16:30',
+          isAllDay: true,
+          location: 'ห้องสอบคอมพิวเตอร์ 201',
+          description: 'การสอบวัดทักษะทางคลินิกจำนวน 10 สถานี โปรดงดใช้เสียงบริเวณชั้น 2',
+          status: 'PENDING',
+          createdBy: 'นักวิชาการ (งานวัดผล)',
+          ownerRole: 'OFFICER_EVAL',
+          adminNote: ''
+        },
+        {
+          id: 'b4',
+          title: 'เปิดระบบลงทะเบียนเรียน 2/2569',
+          unitId: 'u-reg',
+          date: '2026-12-16',
+          startTime: '09:00',
+          endTime: '16:00',
+          isAllDay: true,
+          location: 'ออนไลน์ (Zoom)',
+          description: 'เปิดให้นิสิตลงทะเบียนเรียนล่วงหน้า พร้อมทีมซัพพอร์ตออนไลน์ตลอดวัน',
+          status: 'APPROVED',
+          createdBy: 'นักวิชาการ (งานทะเบียน)',
+          ownerRole: 'ADMIN',
+          adminNote: ''
+        },
+        {
+          id: 'b5',
+          title: 'ค่ายอาสาพัฒนาชุมชน (พุธบ่าย)',
+          unitId: 'u-student',
+          date: '2026-12-16',
+          startTime: '13:00',
+          endTime: '16:30',
+          isAllDay: false,
+          location: 'ลานกิจกรรมอาคารคณะ',
+          description: 'กิจกรรมจิตอาสาและแนะแนวสุขภาพเบื้องต้นให้กับชุมชนรอบมหาวิทยาลัย',
+          status: 'PENDING',
+          createdBy: 'นักวิชาการ (งานนิสิต)',
+          ownerRole: 'OFFICER_STUDENT',
+          adminNote: ''
+        },
+        {
+          id: 'b6',
+          title: 'ตรวจประเมินคุณภาพภายใน (AUN-QA)',
+          unitId: 'u-qa',
+          date: '2026-12-21',
+          startTime: '09:00',
+          endTime: '15:30',
+          isAllDay: false,
+          location: 'ห้องประชุมใหญ่ ชั้น 3',
+          description: 'ซักซ้อมการนำเสนอรายงานการประเมินตนเอง (SAR) ประจำปีการศึกษา',
+          status: 'APPROVED',
+          createdBy: 'นักวิชาการ (งานประกันคุณภาพ)',
+          ownerRole: 'ADMIN',
+          adminNote: ''
+        },
+        {
+          id: 'b7',
+          title: 'อบรมอาจารย์ที่ปรึกษาด้านการดูแลนิสิต',
+          unitId: 'u-student',
+          date: '2026-12-24',
+          startTime: '13:00',
+          endTime: '16:00',
+          isAllDay: false,
+          location: 'ห้องประชุมย่อย B',
+          description: 'Workshop การให้คำปรึกษาและการส่งต่อข้อมูลช่วยเหลือนิสิตอย่างเหมาะสม',
+          status: 'REVISION',
+          createdBy: 'นักวิชาการ (งานนิสิต)',
+          ownerRole: 'OFFICER_STUDENT',
+          adminNote: 'กรุณาแนบกำหนดการฉบับล่าสุดและยืนยันรายชื่อวิทยากรครับ'
+        },
+        {
+          id: 'b8',
+          title: 'ประชุมสรุปผลคะแนนกลางภาค',
+          unitId: 'u-eval',
+          date: '2026-12-24',
+          startTime: '09:30',
+          endTime: '12:00',
+          isAllDay: false,
+          location: 'ห้องประชุมย่อย B',
+          description: 'วิเคราะห์ค่าความยากง่ายและอำนาจจำแนกของข้อสอบกลางภาค',
+          status: 'PENDING',
+          createdBy: 'นักวิชาการ (งานวัดผล)',
+          ownerRole: 'OFFICER_EVAL',
+          adminNote: ''
+        },
+        {
+          id: 'b9',
+          title: 'กิจกรรมส่งท้ายปีใหม่สโมสรนิสิต',
+          unitId: 'u-student',
+          date: '2026-12-29',
+          startTime: '17:00',
+          endTime: '20:30',
+          isAllDay: false,
+          location: 'ลานกิจกรรมอาคารคณะ',
+          description: 'กิจกรรมสังสรรค์และมอบรางวัลนิสิตดีเด่นประจำภาคเรียน',
+          status: 'REJECTED',
+          createdBy: 'นักวิชาการ (งานนิสิต)',
+          ownerRole: 'OFFICER_STUDENT',
+          adminNote: 'ชนกับช่วงปิดอาคารทำความสะอาดประจำปี กรุณาเลื่อนไปต้นเดือนมกราคม'
+        },
+        {
+          id: 'b10',
+          title: 'ซักซ้อมกิจกรรมรับน้องใหม่',
+          unitId: 'u-student',
+          date: '2026-12-24',
+          startTime: '10:30',
+          endTime: '12:30',
+          isAllDay: false,
+          location: 'ห้องประชุมย่อย B',
+          description: 'ประชุมเตรียมสถานที่และคิวงานฝ่ายกิจกรรมสโมสรนิสิต',
+          status: 'PENDING',
+          createdBy: 'นักวิชาการ (งานนิสิต)',
+          ownerRole: 'OFFICER_STUDENT',
+          adminNote: ''
+        }
+      ]
+    };
+
+    function getUnit(id) {
+      return UNITS.find(u => u.id === id) || UNITS[0];
+    }
+
+    function hexToRgba(hex, alpha) {
+      const c = hex.replace('#', '');
+      const r = parseInt(c.slice(0, 2), 16);
+      const g = parseInt(c.slice(2, 4), 16);
+      const b = parseInt(c.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function formatThaiDate(dateStr) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return `${d} ${THAI_MONTHS[m - 1]} ${y + 543}`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function getVisibleBookings() {
+      return state.bookings.filter(b => {
+        if (b.status === 'CANCELLED') return false;
+        if (state.role === 'VIEWER' && b.status !== 'APPROVED') return false;
+        if (!state.selectedUnits.includes(b.unitId)) return false;
+        if (!state.selectedStatuses.includes(b.status)) return false;
+        return true;
+      });
+    }
+
+    function getMonthBookings() {
+      const prefix = `${state.currentYear}-${String(state.currentMonth + 1).padStart(2, '0')}`;
+      return state.bookings.filter(b => b.date.startsWith(prefix) && b.status !== 'CANCELLED');
+    }
+
+    function getQueueBookings() {
+      return state.bookings.filter(b => {
+        if (b.status !== 'PENDING' && b.status !== 'REVISION') return false;
+        if (state.role === 'ADMIN') return true;
+        if (state.role === 'OFFICER_STUDENT') return b.ownerRole === 'OFFICER_STUDENT';
+        if (state.role === 'OFFICER_EVAL') return b.ownerRole === 'OFFICER_EVAL';
+        return false;
+      });
+    }
+
+    function getConflicts(target) {
+      if (!target || target.status === 'REJECTED' || target.status === 'CANCELLED') return [];
+      const tStart = target.isAllDay ? '00:00' : target.startTime;
+      const tEnd = target.isAllDay ? '23:59' : target.endTime;
+      return state.bookings.filter(b => {
+        if (b.id === target.id || b.status === 'REJECTED' || b.status === 'CANCELLED') return false;
+        if (b.date !== target.date || b.location !== target.location) return false;
+        const bStart = b.isAllDay ? '00:00' : b.startTime;
+        const bEnd = b.isAllDay ? '23:59' : b.endTime;
+        return tStart < bEnd && tEnd > bStart;
+      });
+    }
+
+    function hasHardConflict(target) {
+      return getConflicts(target).some(c => c.status === 'APPROVED');
+    }
+
+    function renderConflictBadge(booking, compact = false) {
+      if (state.role === 'VIEWER') return '';
+      const conflicts = getConflicts(booking);
+      if (!conflicts.length) return '';
+      const isHard = conflicts.some(c => c.status === 'APPROVED');
+      const colorClass = isHard
+        ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100'
+        : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100';
+      const label = isHard
+        ? `ชนรายการอนุมัติแล้ว (${conflicts.length})`
+        : `เวลาชนกัน (${conflicts.length})`;
+      return `
+        <div class="flex flex-wrap items-center gap-1.5 ${compact ? 'mt-1.5' : 'mt-2'}">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${colorClass}">
+            <i data-lucide="alert-triangle" class="w-3 h-3 shrink-0"></i>
+            ${label}
+          </span>
+          <button type="button" data-open-conflict="${booking.id}"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[10px] font-semibold transition cursor-pointer">
+            <i data-lucide="git-compare" class="w-3 h-3 shrink-0"></i>
+            ดูรายการที่ชนกัน
+          </button>
+        </div>
+      `;
+    }
+
+    function openConflictModal(bookingId) {
+      const target = state.bookings.find(b => b.id === bookingId);
+      if (!target) return;
+      const conflicts = getConflicts(target);
+      const isHard = conflicts.some(c => c.status === 'APPROVED');
+
+      document.getElementById('conflictModalSubtitle').textContent =
+        `${formatThaiDate(target.date)} • ${target.location}`;
+
+      const renderCompareCard = (b, isSource) => {
+        const unit = getUnit(b.unitId);
+        const meta = STATUS_META[b.status];
+        const canAdminAct = state.role === 'ADMIN' && (b.status === 'PENDING' || b.status === 'REVISION');
+        const blockedByApproved = !hasHardConflict(b) ? false : b.status !== 'APPROVED';
+        return `
+          <div class="rounded-xl border p-3 ${isSource ? 'border-indigo-200 bg-indigo-50/40' : 'border-amber-200 bg-amber-50/30'}">
+            <div class="flex items-start justify-between gap-2 mb-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold text-white" style="background-color:${unit.color}">${unit.name}</span>
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${meta.badge}">${meta.label}</span>
+              </div>
+              <span class="text-[11px] font-bold text-slate-700 whitespace-nowrap">${b.isAllDay ? 'เต็มวัน' : `${b.startTime}–${b.endTime}`}</span>
+            </div>
+            <div class="text-sm font-semibold text-slate-900">${b.title}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span>${b.location}</span>
+              <span>• ${b.createdBy}</span>
+            </div>
+            <div class="mt-2.5 flex flex-wrap items-center justify-end gap-1.5">
+              <button type="button" data-conflict-detail="${b.id}" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-medium cursor-pointer">
+                เปิดรายละเอียด
+              </button>
+              ${canAdminAct ? `
+                <button type="button" data-conflict-revision="${b.id}" class="px-2.5 py-1 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-medium cursor-pointer">
+                  ส่งกลับแก้ไข
+                </button>
+                <button type="button" data-conflict-approve="${b.id}" class="px-2.5 py-1 rounded-lg ${blockedByApproved ? 'bg-slate-300 text-slate-600 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'} text-[11px] font-medium" ${blockedByApproved ? 'title="มีรายการที่อนุมัติแล้วในห้องและเวลานี้"' : ''}>
+                  อนุมัติรายการนี้
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      };
+
+      document.getElementById('conflictSourceCard').innerHTML = renderCompareCard(target, true);
+      document.getElementById('conflictOthersHeading').textContent =
+        isHard
+          ? `รายการที่เวลาชนกัน (${conflicts.length} รายการ — มีรายการที่อนุมัติแล้ว)`
+          : `รายการที่เวลาชนกัน (${conflicts.length} รายการ — ยังรออนุมัติ)`;
+
+      document.getElementById('conflictOthersList').innerHTML = conflicts.length
+        ? conflicts.map(c => renderCompareCard(c, false)).join('')
+        : `<div class="text-xs text-slate-400 py-4 text-center">ไม่พบรายการที่ชนกันแล้ว</div>`;
+
+      const modal = document.getElementById('conflictModal');
+      modal.querySelectorAll('[data-conflict-detail]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modal.classList.add('hidden');
+          openDetailModal(btn.dataset.conflictDetail);
+        });
+      });
+      modal.querySelectorAll('[data-conflict-revision]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modal.classList.add('hidden');
+          updateBookingStatus(btn.dataset.conflictRevision, 'REVISION', 'เวลา/สถานที่ชนกับกิจกรรมอื่น กรุณาปรับเวลาหรือย้ายห้อง');
+        });
+      });
+      modal.querySelectorAll('[data-conflict-approve]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.conflictApprove;
+          const b = state.bookings.find(x => x.id === id);
+          if (b && hasHardConflict(b)) {
+            showToast('ไม่สามารถอนุมัติได้ เนื่องจากชนกับกิจกรรมที่อนุมัติแล้วในห้องเดียวกัน');
+            return;
+          }
+          modal.classList.add('hidden');
+          updateBookingStatus(id, 'APPROVED', '');
+        });
+      });
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderFilters() {
+      const unitBox = document.getElementById('unitFilters');
+      unitBox.innerHTML = UNITS.map(u => {
+        const active = state.selectedUnits.includes(u.id);
+        return `
+          <button type="button" data-unit="${u.id}"
+            class="unit-filter-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border transition cursor-pointer ${
+              active ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'
+            }"
+            style="${active ? `background-color:${u.color}` : ''}">
+            <span class="w-2 h-2 rounded-full" style="background-color:${active ? '#fff' : u.color}"></span>
+            ${u.name}
+          </button>
+        `;
+      }).join('');
+
+      unitBox.querySelectorAll('.unit-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.unit;
+          state.selectedUnits = state.selectedUnits.includes(id)
+            ? state.selectedUnits.filter(x => x !== id)
+            : [...state.selectedUnits, id];
+          renderAll();
+        });
+      });
+
+      const statusOrder = state.role === 'VIEWER'
+        ? ['APPROVED']
+        : ['APPROVED', 'PENDING', 'REVISION', 'REJECTED'];
+
+      const statusBox = document.getElementById('statusFilters');
+      statusBox.innerHTML = statusOrder.map(s => {
+        const active = state.selectedStatuses.includes(s);
+        const meta = STATUS_META[s];
+        return `
+          <button type="button" data-status="${s}"
+            class="status-filter-btn rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer ${
+              active ? meta.badge : 'bg-white text-slate-400 border-slate-200 hover:bg-slate-50'
+            }">
+            ${meta.label}
+          </button>
+        `;
+      }).join('');
+
+      statusBox.querySelectorAll('.status-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const st = btn.dataset.status;
+          state.selectedStatuses = state.selectedStatuses.includes(st)
+            ? state.selectedStatuses.filter(x => x !== st)
+            : [...state.selectedStatuses, st];
+          renderAll();
+        });
+      });
+    }
+
+    function renderKPIsAndTabs() {
+      const monthItems = getMonthBookings().filter(b =>
+        state.role === 'VIEWER' ? b.status === 'APPROVED' : true
+      );
+      document.getElementById('kpiTotal').textContent = monthItems.length;
+      document.getElementById('kpiApproved').textContent = monthItems.filter(b => b.status === 'APPROVED').length;
+      document.getElementById('kpiPending').textContent = monthItems.filter(b => b.status === 'PENDING').length;
+      document.getElementById('kpiRevision').textContent = monthItems.filter(b => b.status === 'REVISION').length;
+
+      const queueCount = getQueueBookings().length;
+      const queueTabBtn = document.getElementById('queueTabBtn');
+      const queueBadge = document.getElementById('queueBadge');
+      const queueTabLabel = document.getElementById('queueTabLabel');
+      const newBtn = document.getElementById('openNewBookingBtn');
+
+      if (state.role === 'VIEWER') {
+        queueTabBtn.classList.add('hidden');
+        newBtn.classList.add('hidden');
+        if (state.view === 'queue') state.view = 'calendar';
+      } else {
+        queueTabBtn.classList.remove('hidden');
+        newBtn.classList.remove('hidden');
+        queueTabLabel.textContent = state.role === 'ADMIN' ? 'คิวรออนุมัติ' : 'คำขอของฉัน';
+        queueBadge.textContent = queueCount;
+        queueBadge.classList.toggle('hidden', queueCount === 0);
+      }
+
+      document.querySelectorAll('.view-tab').forEach(tab => {
+        const isActive = tab.dataset.view === state.view;
+        tab.className = `view-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
+          isActive ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+        }`;
+      });
+
+      document.getElementById('calendarView').classList.toggle('hidden', state.view !== 'calendar');
+      document.getElementById('listView').classList.toggle('hidden', state.view !== 'list');
+      document.getElementById('queueView').classList.toggle('hidden', state.view !== 'queue');
+    }
+
+    function renderEventPill(b) {
+      const unit = getUnit(b.unitId);
+      let bg = unit.color;
+      let border = unit.color;
+      let text = '#ffffff';
+      let extraClass = '';
+      let iconHtml = '';
+
+      if (b.status === 'PENDING') {
+        bg = hexToRgba(unit.color, 0.14);
+        text = '#1e293b';
+        extraClass = 'status-dashed';
+        iconHtml = `<i data-lucide="clock" class="w-3 h-3 shrink-0 opacity-75"></i>`;
+      } else if (b.status === 'REVISION') {
+        bg = hexToRgba('#ea580c', 0.12);
+        border = '#ea580c';
+        text = '#9a3412';
+        extraClass = 'status-dashed';
+        iconHtml = `<i data-lucide="rotate-ccw" class="w-3 h-3 shrink-0"></i>`;
+      } else if (b.status === 'REJECTED') {
+        bg = hexToRgba(unit.color, 0.08);
+        border = '#cbd5e1';
+        text = '#64748b';
+        extraClass = 'status-muted';
+      }
+
+      return `
+        <button type="button" data-booking-id="${b.id}"
+          class="event-pill w-full text-left rounded-md px-1.5 py-1 text-[11px] font-medium flex items-center gap-1 border cursor-pointer ${extraClass}"
+          style="background-color:${bg}; border-color:${border}; color:${text};">
+          ${iconHtml}
+          <span class="truncate flex-1">${b.isAllDay ? '' : `<span class="opacity-80 font-normal mr-0.5">${b.startTime}</span>`}${b.title}</span>
+          ${state.role !== 'VIEWER' && getConflicts(b).length ? `<i data-lucide="alert-triangle" class="w-3 h-3 shrink-0 ${b.status === 'APPROVED' ? 'text-amber-200' : 'text-amber-600'}" title="พบกิจกรรมเวลาชนกัน"></i>` : ''}
+        </button>
+      `;
+    }
+
+    function renderCalendar() {
+      document.getElementById('currentMonthTitle').textContent =
+        `${THAI_MONTHS[state.currentMonth]} ${state.currentYear + 543}`;
+
+      const grid = document.getElementById('calendarGrid');
+      const firstDay = new Date(state.currentYear, state.currentMonth, 1).getDay();
+      const daysInMonth = new Date(state.currentYear, state.currentMonth + 1, 0).getDate();
+      const prevMonthDays = new Date(state.currentYear, state.currentMonth, 0).getDate();
+      const visibleBookings = getVisibleBookings();
+
+      const todayStr = '2026-12-24';
+      const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+      let html = '';
+
+      for (let i = 0; i < totalCells; i++) {
+        let dayNum, year = state.currentYear, month = state.currentMonth, isOtherMonth = false;
+
+        if (i < firstDay) {
+          dayNum = prevMonthDays - firstDay + i + 1;
+          isOtherMonth = true;
+          month = state.currentMonth - 1;
+          if (month < 0) { month = 11; year--; }
+        } else if (i >= firstDay + daysInMonth) {
+          dayNum = i - firstDay - daysInMonth + 1;
+          isOtherMonth = true;
+          month = state.currentMonth + 1;
+          if (month > 11) { month = 0; year++; }
+        } else {
+          dayNum = i - firstDay + 1;
+        }
+
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+        const isToday = dateStr === todayStr;
+        const isSelected = dateStr === state.selectedDate;
+        const dayEvents = visibleBookings
+          .filter(b => b.date === dateStr)
+          .sort((a, b) => (a.isAllDay === b.isAllDay ? a.startTime.localeCompare(b.startTime) : a.isAllDay ? -1 : 1));
+
+        html += `
+          <div data-date="${dateStr}" class="day-cell min-h-[98px] sm:min-h-[112px] p-1.5 sm:p-2 flex flex-col gap-1 transition cursor-pointer ${
+            isSelected
+              ? 'bg-indigo-50/70 ring-2 ring-inset ring-indigo-500 z-10'
+              : isOtherMonth
+              ? 'bg-slate-50/70 text-slate-400 hover:bg-slate-100/70'
+              : 'bg-white hover:bg-indigo-50/25'
+          }">
+            <div class="flex items-center justify-between">
+              <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                isToday
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : isSelected
+                  ? 'bg-indigo-100 text-indigo-700'
+                  : isOtherMonth
+                  ? 'text-slate-400'
+                  : 'text-slate-700'
+              }">${dayNum}</span>
+              ${state.role !== 'VIEWER' ? `
+                <button type="button" data-quick-add="${dateStr}" class="add-hint opacity-0 transition w-5 h-5 rounded hover:bg-indigo-100 text-indigo-600 flex items-center justify-center cursor-pointer" title="จองกิจกรรมวันนี้">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
+            </div>
+            <div class="space-y-1 overflow-hidden">
+              ${dayEvents.slice(0, 3).map(renderEventPill).join('')}
+              ${dayEvents.length > 3 ? `<div class="text-[10px] font-medium text-slate-500 pl-1">+ อีก ${dayEvents.length - 3} กิจกรรม</div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      grid.innerHTML = html;
+
+      grid.querySelectorAll('[data-booking-id]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDetailModal(btn.dataset.bookingId);
+        });
+      });
+
+      grid.querySelectorAll('[data-quick-add]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openBookingModal(null, btn.dataset.quickAdd);
+        });
+      });
+
+      grid.querySelectorAll('.day-cell').forEach(cell => {
+        cell.addEventListener('click', () => {
+          selectDate(cell.dataset.date);
+        });
+      });
+    }
+
+    function renderListView() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const items = getVisibleBookings()
+        .filter(b => !q || b.title.toLowerCase().includes(q) || b.location.toLowerCase().includes(q))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+      const tbody = document.getElementById('listTableBody');
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-10 text-center text-sm text-slate-400">ไม่พบกิจกรรมที่ตรงกับเงื่อนไขการกรอง</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = items.map(b => {
+        const unit = getUnit(b.unitId);
+        const meta = STATUS_META[b.status];
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="text-xs font-semibold text-slate-800">${formatThaiDate(b.date)}</div>
+              <div class="text-[11px] text-slate-500">${b.isAllDay ? 'เต็มวัน' : `${b.startTime} – ${b.endTime}`}</div>
+            </td>
+            <td class="px-4 py-3 font-medium text-slate-900">${b.title}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium text-white" style="background-color:${unit.color}">
+                ${unit.name}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">${b.location}</td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-block px-2 py-0.5 rounded-md border text-xs font-medium ${meta.badge}">${meta.label}</span>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button type="button" data-open-detail="${b.id}" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 cursor-pointer">ดูรายละเอียด</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('[data-open-detail]').forEach(btn => {
+        btn.addEventListener('click', () => openDetailModal(btn.dataset.openDetail));
+      });
+    }
+
+    function renderQueueView() {
+      const items = getQueueBookings().sort((a, b) => a.date.localeCompare(b.date));
+      const box = document.getElementById('queueList');
+      const heading = document.getElementById('queueHeading');
+      const sub = document.getElementById('queueSubheading');
+
+      heading.textContent = state.role === 'ADMIN' ? 'คิวรออนุมัติการจองกิจกรรม' : 'รายการคำขอที่รอดำเนินการของฉัน';
+      sub.textContent = state.role === 'ADMIN'
+        ? 'ตรวจสอบความซ้ำซ้อนของห้องและอนุมัติหรือส่งกลับแก้ไขได้ทันที'
+        : 'ติดตามสถานะคำขอหรือกดเข้าไปแก้ไขรายละเอียดที่ถูกส่งกลับ';
+
+      if (!items.length) {
+        box.innerHTML = `<div class="p-10 text-center text-sm text-slate-400">ไม่มีรายการค้างอยู่ในคิวขณะนี้</div>`;
+        return;
+      }
+
+      box.innerHTML = items.map(b => {
+        const unit = getUnit(b.unitId);
+        const meta = STATUS_META[b.status];
+        return `
+          <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-medium text-white" style="background-color:${unit.color}">${unit.name}</span>
+                <span class="px-2 py-0.5 rounded-md border text-[11px] font-medium ${meta.badge}">${meta.label}</span>
+                <span class="text-[11px] text-slate-500">• ${b.createdBy}</span>
+              </div>
+              <div class="font-semibold text-slate-900 text-sm truncate">${b.title}</div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                <span class="inline-flex items-center gap-1"><i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> ${formatThaiDate(b.date)} (${b.isAllDay ? 'เต็มวัน' : `${b.startTime}–${b.endTime}`})</span>
+                <span class="inline-flex items-center gap-1"><i data-lucide="map-pin" class="w-3.5 h-3.5"></i> ${b.location}</span>
+              </div>
+              ${renderConflictBadge(b)}
+              ${b.adminNote ? `<div class="text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded-md px-2.5 py-1 inline-block mt-1">หมายเหตุ: ${b.adminNote}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${state.role === 'ADMIN' ? `
+                <button type="button" data-quick-approve="${b.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg ${hasHardConflict(b) ? 'bg-slate-300 text-slate-600 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'} text-xs font-medium" ${hasHardConflict(b) ? 'title="มีรายการที่อนุมัติแล้วในห้องและเวลานี้"' : ''}>
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i> อนุมัติ
+                </button>
+              ` : ''}
+              <button type="button" data-open-detail="${b.id}" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer">
+                ${state.role === 'ADMIN' ? 'ตรวจสอบ' : 'เปิดดู / แก้ไข'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.querySelectorAll('[data-quick-approve]').forEach(btn => {
+        btn.addEventListener('click', () => updateBookingStatus(btn.dataset.quickApprove, 'APPROVED', ''));
+      });
+      box.querySelectorAll('[data-open-detail]').forEach(btn => {
+        btn.addEventListener('click', () => openDetailModal(btn.dataset.openDetail));
+      });
+      box.querySelectorAll('[data-open-conflict]').forEach(btn => {
+        btn.addEventListener('click', () => openConflictModal(btn.dataset.openConflict));
+      });
+    }
+
+    function updateBookingStatus(id, status, note) {
+      const target = state.bookings.find(b => b.id === id);
+      if (!target) return;
+
+      if (status === 'APPROVED' && hasHardConflict(target)) {
+        showToast('อนุมัติไม่ได้: สถานที่และเวลาชนกับกิจกรรมที่อนุมัติแล้ว');
+        return;
+      }
+
+      target.status = status;
+      target.adminNote = note;
+      document.getElementById('detailModal').classList.add('hidden');
+
+      if (status === 'APPROVED') {
+        const pendingConflicts = getConflicts(target).filter(c => c.status === 'PENDING' || c.status === 'REVISION');
+        if (pendingConflicts.length > 0) {
+          showToast(`อนุมัติแล้ว — พบอีก ${pendingConflicts.length} คำขอที่เวลาชนกัน กรุณาตรวจสอบในคิว`);
+        } else {
+          showToast('อนุมัติการจองเรียบร้อยแล้ว');
+        }
+      } else {
+        const labels = {
+          REVISION: 'ส่งกลับให้แก้ไขแล้ว',
+          REJECTED: 'ปฏิเสธคำขอแล้ว',
+          CANCELLED: 'ยกเลิกกิจกรรมแล้ว'
+        };
+        showToast(labels[status] || 'อัปเดตสถานะแล้ว');
+      }
+      renderAll();
+    }
+
+    function openDetailModal(id) {
+      const b = state.bookings.find(x => x.id === id);
+      if (!b) return;
+      state.activeBookingId = id;
+      const unit = getUnit(b.unitId);
+      const meta = STATUS_META[b.status];
+
+      document.getElementById('detailHeaderBar').style.backgroundColor = unit.color;
+      const uBadge = document.getElementById('detailUnitBadge');
+      uBadge.textContent = unit.name;
+      uBadge.style.backgroundColor = unit.color;
+
+      const sBadge = document.getElementById('detailStatusBadge');
+      sBadge.textContent = meta.label;
+      sBadge.className = `px-2 py-0.5 rounded-md border text-xs font-medium ${meta.badge}`;
+
+      document.getElementById('detailTitle').textContent = b.title;
+      document.getElementById('detailDateTime').textContent =
+        `${formatThaiDate(b.date)}  •  ${b.isAllDay ? 'เต็มวัน' : `${b.startTime} – ${b.endTime} น.`}`;
+      document.getElementById('detailLocation').textContent = b.location;
+      document.getElementById('detailCreator').textContent = `ผู้ขอจอง: ${b.createdBy}`;
+
+      const descBox = document.getElementById('detailDescBox');
+      descBox.textContent = b.description || 'ไม่มีรายละเอียดเพิ่มเติม';
+
+      const noteBox = document.getElementById('detailAdminNoteBox');
+      if (b.adminNote) {
+        noteBox.textContent = `หมายเหตุจากผู้ดูแลระบบ: ${b.adminNote}`;
+        noteBox.classList.remove('hidden');
+      } else {
+        noteBox.classList.add('hidden');
+      }
+
+      document.getElementById('adminNoteInput').value = b.adminNote || '';
+      const isAdminEditable = state.role === 'ADMIN' && (b.status === 'PENDING' || b.status === 'REVISION');
+      document.getElementById('adminActionPanel').classList.toggle('hidden', !isAdminEditable);
+
+      const isOfficerOwner = state.role !== 'VIEWER' && (state.role === 'ADMIN' || b.ownerRole === state.role);
+      const showOfficerPanel = isOfficerOwner && b.status !== 'CANCELLED' && !isAdminEditable;
+      document.getElementById('officerActionPanel').classList.toggle('hidden', !showOfficerPanel);
+
+      document.getElementById('detailModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function checkConflict() {
+      const editId = document.getElementById('editBookingId').value;
+      const date = document.getElementById('inputDate').value;
+      const location = document.getElementById('inputLocation').value;
+      const isAllDay = document.getElementById('inputAllDay').checked;
+      const startTime = isAllDay ? '00:00' : document.getElementById('inputStartTime').value;
+      const endTime = isAllDay ? '23:59' : document.getElementById('inputEndTime').value;
+
+      const warnBox = document.getElementById('conflictWarning');
+      const warnText = document.getElementById('conflictWarningText');
+
+      if (!date || !location) {
+        warnBox.classList.add('hidden');
+        return;
+      }
+
+      const conflicts = state.bookings.filter(b => {
+        if (b.id === editId || b.status === 'REJECTED' || b.status === 'CANCELLED') return false;
+        if (b.date !== date || b.location !== location) return false;
+        const bStart = b.isAllDay ? '00:00' : b.startTime;
+        const bEnd = b.isAllDay ? '23:59' : b.endTime;
+        return startTime < bEnd && endTime > bStart;
+      });
+
+      if (conflicts.length > 0) {
+        const c = conflicts[0];
+        warnText.innerHTML = `<strong>พบการใช้ห้องซ้ำซ้อน:</strong> "${c.title}" (${c.isAllDay ? 'เต็มวัน' : `${c.startTime}–${c.endTime}`}) ที่ ${c.location} — คุณยังส่งคำขอได้ แต่ Admin จะเห็นแจ้งเตือนนี้ตอนอนุมัติ`;
+        warnBox.classList.remove('hidden');
+      } else {
+        warnBox.classList.add('hidden');
+      }
+    }
+
+    function openBookingModal(booking = null, defaultDate = '2026-12-24') {
+      const unitSelect = document.getElementById('inputUnit');
+      const allowedUnits = state.role === 'OFFICER_STUDENT'
+        ? UNITS.filter(u => u.id === 'u-student')
+        : state.role === 'OFFICER_EVAL'
+        ? UNITS.filter(u => u.id === 'u-eval')
+        : UNITS;
+
+      unitSelect.innerHTML = allowedUnits.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+
+      document.getElementById('bookingModalTitle').textContent = booking ? 'แก้ไขคำขอจองกิจกรรม' : 'จองกิจกรรมใหม่';
+      document.getElementById('submitBookingLabel').textContent = booking ? 'บันทึกและส่งขออนุมัติ' : 'ส่งขออนุมัติ';
+      document.getElementById('editBookingId').value = booking ? booking.id : '';
+      document.getElementById('inputTitle').value = booking ? booking.title : '';
+      document.getElementById('inputUnit').value = booking ? booking.unitId : allowedUnits[0].id;
+      document.getElementById('inputLocation').value = booking ? booking.location : 'ห้องประชุมใหญ่ ชั้น 3';
+      document.getElementById('inputDate').value = booking ? booking.date : defaultDate;
+      document.getElementById('inputStartTime').value = booking ? booking.startTime : '09:00';
+      document.getElementById('inputEndTime').value = booking ? booking.endTime : '12:00';
+      document.getElementById('inputAllDay').checked = booking ? booking.isAllDay : false;
+      document.getElementById('inputDesc').value = booking ? booking.description : '';
+
+      const toggleTimes = () => {
+        const allDay = document.getElementById('inputAllDay').checked;
+        document.getElementById('startTimeWrap').classList.toggle('opacity-40', allDay);
+        document.getElementById('endTimeWrap').classList.toggle('opacity-40', allDay);
+        document.getElementById('inputStartTime').disabled = allDay;
+        document.getElementById('inputEndTime').disabled = allDay;
+      };
+      toggleTimes();
+
+      document.getElementById('reapprovalNotice').classList.toggle('hidden', !(booking && booking.status === 'APPROVED'));
+      checkConflict();
+
+      document.getElementById('bookingModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function selectDate(dateStr) {
+      state.selectedDate = dateStr;
+      const [y, m] = dateStr.split('-').map(Number);
+      state.currentYear = y;
+      state.currentMonth = m - 1;
+      renderAll();
+    }
+
+    function shiftSelectedDay(deltaDays) {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      selectDate(nextStr);
+    }
+
+    function renderDailyPanel() {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const dayName = THAI_DAYS[dt.getDay()];
+      const isToday = state.selectedDate === '2026-12-24';
+
+      document.getElementById('dailyPanelTitle').textContent = formatThaiDate(state.selectedDate);
+      document.getElementById('dailyPanelSubtitle').textContent = isToday ? `${dayName} • วันนี้` : dayName;
+
+      const items = getVisibleBookings()
+        .filter(b => b.date === state.selectedDate)
+        .sort((a, b) => (a.isAllDay === b.isAllDay ? a.startTime.localeCompare(b.startTime) : a.isAllDay ? -1 : 1));
+
+      document.getElementById('dailyCountBadge').textContent = `${items.length} กิจกรรม`;
+
+      const listEl = document.getElementById('dailyAgendaList');
+      if (!items.length) {
+        listEl.innerHTML = `
+          <div class="py-10 px-4 text-center space-y-2">
+            <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <i data-lucide="calendar-off" class="w-5 h-5"></i>
+            </div>
+            <p class="text-xs font-medium text-slate-500">ไม่มีกิจกรรมในวันนี้ตามตัวกรอง</p>
+            <p class="text-[11px] text-slate-400">ลองกดลูกศรเพื่อดูวันอื่น หรือกดจองกิจกรรมด้านล่าง</p>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = items.map(b => {
+          const unit = getUnit(b.unitId);
+          const meta = STATUS_META[b.status];
+          const isPending = b.status === 'PENDING';
+          const conflicts = state.role === 'VIEWER' ? [] : getConflicts(b);
+          const isHard = conflicts.some(c => c.status === 'APPROVED');
+          return `
+            <div data-daily-detail="${b.id}" role="button" tabindex="0"
+              class="w-full text-left rounded-xl border p-3 transition hover:shadow-sm cursor-pointer ${
+                isHard
+                  ? 'border-rose-300 bg-rose-50/25'
+                  : conflicts.length
+                  ? 'border-amber-300 bg-amber-50/25'
+                  : isPending
+                  ? 'border-dashed bg-amber-50/15 border-slate-300'
+                  : 'border-slate-200 bg-white hover:border-indigo-300'
+              }">
+              <div class="flex items-start justify-between gap-2 mb-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold text-white" style="background-color:${unit.color}">${unit.name}</span>
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-medium ${meta.badge}">${meta.label}</span>
+                </div>
+                <span class="text-[11px] font-semibold text-slate-600 whitespace-nowrap shrink-0">
+                  ${b.isAllDay ? 'เต็มวัน' : `${b.startTime}–${b.endTime}`}
+                </span>
+              </div>
+              <div class="text-sm font-semibold text-slate-900 leading-snug mb-1">${b.title}</div>
+              <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mb-1">
+                <i data-lucide="map-pin" class="w-3 h-3 shrink-0"></i>
+                <span class="truncate">${b.location}</span>
+              </div>
+              ${b.description ? `<p class="text-[11px] text-slate-500 line-clamp-2 leading-relaxed">${b.description}</p>` : ''}
+              ${renderConflictBadge(b, true)}
+              ${b.adminNote ? `<div class="mt-2 text-[10px] text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-1">หมายเหตุ: ${b.adminNote}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('[data-daily-detail]').forEach(card => {
+          card.addEventListener('click', () => openDetailModal(card.dataset.dailyDetail));
+        });
+        listEl.querySelectorAll('[data-open-conflict]').forEach(btn => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openConflictModal(btn.dataset.openConflict);
+          });
+        });
+      }
+
+      const addFooter = document.getElementById('dailyAddFooter');
+      addFooter.classList.toggle('hidden', state.role === 'VIEWER');
+      document.getElementById('dailyAddBtnLabel').textContent = `จองกิจกรรมวันที่ ${d} ${THAI_MONTHS[m - 1]}`;
+    }
+
+    function renderAll() {
+      renderFilters();
+      renderKPIsAndTabs();
+      renderCalendar();
+      renderDailyPanel();
+      renderListView();
+      renderQueueView();
+      lucide.createIcons();
+    }
+
+    // Event bindings
+    document.getElementById('roleSelect').addEventListener('change', (e) => {
+      state.role = e.target.value;
+      if (state.role === 'VIEWER') state.selectedStatuses = ['APPROVED'];
+      else state.selectedStatuses = ['APPROVED', 'PENDING', 'REVISION'];
+      renderAll();
+      showToast(`สลับมุมมองเป็น ${e.target.options[e.target.selectedIndex].text}`);
+    });
+
+    document.querySelectorAll('.view-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        state.view = tab.dataset.view;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll('.kpi-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const f = card.dataset.kpiFilter;
+        if (f === 'ALL') {
+          state.selectedStatuses = state.role === 'VIEWER' ? ['APPROVED'] : ['APPROVED', 'PENDING', 'REVISION', 'REJECTED'];
+        } else {
+          state.selectedStatuses = [f];
+        }
+        renderAll();
+      });
+    });
+
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      state.currentMonth--;
+      if (state.currentMonth < 0) { state.currentMonth = 11; state.currentYear--; }
+      renderAll();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      state.currentMonth++;
+      if (state.currentMonth > 11) { state.currentMonth = 0; state.currentYear++; }
+      renderAll();
+    });
+    document.getElementById('todayBtn').addEventListener('click', () => {
+      state.currentYear = 2026;
+      state.currentMonth = 11;
+      state.selectedDate = '2026-12-24';
+      renderAll();
+    });
+
+    document.getElementById('prevDayBtn').addEventListener('click', () => shiftSelectedDay(-1));
+    document.getElementById('nextDayBtn').addEventListener('click', () => shiftSelectedDay(1));
+    document.getElementById('dailyAddBookingBtn').addEventListener('click', () => {
+      openBookingModal(null, state.selectedDate);
+    });
+
+    document.getElementById('listSearchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderListView();
+    });
+
+    document.getElementById('openNewBookingBtn').addEventListener('click', () => openBookingModal(null, state.selectedDate));
+    document.getElementById('closeBookingModal').addEventListener('click', () => document.getElementById('bookingModal').classList.add('hidden'));
+    document.getElementById('cancelBookingFormBtn').addEventListener('click', () => document.getElementById('bookingModal').classList.add('hidden'));
+    document.getElementById('closeDetailModal').addEventListener('click', () => document.getElementById('detailModal').classList.add('hidden'));
+    document.getElementById('closeConflictModal').addEventListener('click', () => document.getElementById('conflictModal').classList.add('hidden'));
+    document.getElementById('closeConflictModalBtn').addEventListener('click', () => document.getElementById('conflictModal').classList.add('hidden'));
+
+    ['detailModal', 'bookingModal', 'conflictModal'].forEach(id => {
+      document.getElementById(id).addEventListener('click', (e) => {
+        if (e.target.id === id) e.target.classList.add('hidden');
+      });
+    });
+
+    document.getElementById('inputAllDay').addEventListener('change', () => {
+      const allDay = document.getElementById('inputAllDay').checked;
+      document.getElementById('startTimeWrap').classList.toggle('opacity-40', allDay);
+      document.getElementById('endTimeWrap').classList.toggle('opacity-40', allDay);
+      document.getElementById('inputStartTime').disabled = allDay;
+      document.getElementById('inputEndTime').disabled = allDay;
+      checkConflict();
+    });
+    ['inputDate', 'inputLocation', 'inputStartTime', 'inputEndTime'].forEach(id => {
+      document.getElementById(id).addEventListener('change', checkConflict);
+    });
+
+    document.getElementById('bookingForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('editBookingId').value;
+      const isAllDay = document.getElementById('inputAllDay').checked;
+      const payload = {
+        title: document.getElementById('inputTitle').value.trim(),
+        unitId: document.getElementById('inputUnit').value,
+        location: document.getElementById('inputLocation').value,
+        date: document.getElementById('inputDate').value,
+        startTime: isAllDay ? '00:00' : document.getElementById('inputStartTime').value,
+        endTime: isAllDay ? '23:59' : document.getElementById('inputEndTime').value,
+        isAllDay,
+        description: document.getElementById('inputDesc').value.trim(),
+      };
+
+      if (editId) {
+        const existing = state.bookings.find(b => b.id === editId);
+        if (existing) {
+          const scheduleChanged =
+            existing.date !== payload.date ||
+            existing.startTime !== payload.startTime ||
+            existing.endTime !== payload.endTime ||
+            existing.location !== payload.location;
+          Object.assign(existing, payload);
+          if (existing.status === 'APPROVED' && scheduleChanged) {
+            existing.status = 'PENDING';
+            showToast('แก้ไขเวลา/สถานที่แล้ว — ระบบส่งกลับให้ Admin อนุมัติใหม่');
+          } else {
+            existing.status = 'PENDING';
+            showToast('บันทึกการแก้ไขและส่งขออนุมัติเรียบร้อยแล้ว');
+          }
+        }
+      } else {
+        const creatorMap = {
+          ADMIN: 'Admin (หัวหน้างานวิชาการ)',
+          OFFICER_STUDENT: 'นักวิชาการ (งานนิสิต)',
+          OFFICER_EVAL: 'นักวิชาการ (งานวัดผล)',
+        };
+        state.bookings.push({
+          id: 'b-' + Date.now(),
+          ...payload,
+          status: 'PENDING',
+          createdBy: creatorMap[state.role] || 'นักวิชาการ',
+          ownerRole: state.role,
+          adminNote: ''
+        });
+        const [y, m] = payload.date.split('-').map(Number);
+        state.currentYear = y;
+        state.currentMonth = m - 1;
+        showToast('ส่งคำขอจองกิจกรรมเรียบร้อยแล้ว (สถานะ: รออนุมัติ)');
+      }
+
+      document.getElementById('bookingModal').classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('btnApproveBooking').addEventListener('click', () => {
+      updateBookingStatus(state.activeBookingId, 'APPROVED', document.getElementById('adminNoteInput').value.trim());
+    });
+    document.getElementById('btnRevisionBooking').addEventListener('click', () => {
+      const note = document.getElementById('adminNoteInput').value.trim();
+      updateBookingStatus(state.activeBookingId, 'REVISION', note || 'กรุณาตรวจสอบและแนบรายละเอียดเพิ่มเติม');
+    });
+    document.getElementById('btnRejectBooking').addEventListener('click', () => {
+      const note = document.getElementById('adminNoteInput').value.trim();
+      updateBookingStatus(state.activeBookingId, 'REJECTED', note || 'ไม่อนุมัติตามเงื่อนไขที่กำหนด');
+    });
+    document.getElementById('btnCancelBooking').addEventListener('click', () => {
+      updateBookingStatus(state.activeBookingId, 'CANCELLED', '');
+    });
+    document.getElementById('btnEditBooking').addEventListener('click', () => {
+      const target = state.bookings.find(b => b.id === state.activeBookingId);
+      document.getElementById('detailModal').classList.add('hidden');
+      if (target) openBookingModal(target);
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

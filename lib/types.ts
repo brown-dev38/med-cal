@@ -1,0 +1,103 @@
+export const BOOKING_STATUSES = [
+  "DRAFT", "PENDING", "REVISION", "APPROVED", "REJECTED", "CANCELLED",
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const ROLE_CODES = ["ADMIN", "OFFICER", "VIEWER"] as const;
+export type RoleCode = (typeof ROLE_CODES)[number];
+
+/** The person making a request. `id: null` is a visitor who has not signed in. */
+export interface Actor {
+  id: number | null;
+  role: RoleCode;
+  unitIds: number[];
+}
+
+export interface SessionUser extends Actor {
+  id: number;
+  fullName: string;
+  email: string;
+}
+
+export interface UnitDto {
+  id: number;
+  code: string;
+  name: string;
+  colorHex: string;
+  isActive: boolean;
+}
+
+export interface LocationDto {
+  id: number;
+  name: string;
+  capacity: number | null;
+  isOnline: boolean;
+  isActive: boolean;
+}
+
+export interface UserDto {
+  id: number;
+  email: string;
+  fullName: string;
+  role: RoleCode;
+  isActive: boolean;
+  unitIds: number[];
+}
+
+export interface MasterData {
+  units: UnitDto[];
+  locations: LocationDto[];
+}
+
+export interface AttachmentDto {
+  id: number;
+  fileName: string;
+  fileSize: number;
+}
+
+export interface BookingDto {
+  id: number;
+  title: string;
+  description: string | null;
+  startAt: string;
+  endAt: string;
+  isAllDay: boolean;
+  status: BookingStatus;
+  unit: { id: number; name: string; colorHex: string };
+  location: { id: number; name: string; isOnline: boolean };
+  creatorName: string;
+  adminNote: string | null;
+  conflictCount: number;
+  hasHardConflict: boolean;
+  canEdit: boolean;
+  canReview: boolean;
+}
+
+export interface BookingDetail extends BookingDto {
+  attachments: AttachmentDto[];
+  conflicts: BookingDto[];
+}
+
+export interface ConflictItem {
+  id: number;
+  title: string;
+  startAt: string;
+  endAt: string;
+  isAllDay: boolean;
+  status: BookingStatus;
+  unitName: string;
+  locationName: string;
+}
+
+export interface ConflictResult {
+  hasHardConflict: boolean;
+  conflicts: ConflictItem[];
+}
+
+export type ErrorCode =
+  | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION"
+  | "CONFLICT" | "INVALID_STATE" | "RATE_LIMITED" | "INTERNAL";
+
+export type ActionResult<T = undefined> =
+  | { ok: true; data: T }
+  | { ok: false; code: ErrorCode; message: string; fieldErrors?: Record<string, string> };

@@ -1,0 +1,123 @@
+import "server-only";
+import bcrypt from "bcryptjs";
+import type { z } from "zod";
+import { requireAdmin } from "./bookings";
+import { db, type Tx } from "./db";
+import { AppError } from "./errors";
+import {
+  locationSchema, unitSchema, userSchema,
+  type LocationInput, type UnitInput, type UserInput,
+} from "./schemas";
+import type { Actor, MasterData, RoleCode, UserDto } from "./types";
+
+export async function getMasterData(): Promise<MasterData> {
+  const [units, locations] = await Promise.all([
+    db.activityUnit.findMany({ where: { isActive: true }, orderBy: { id: "asc" } }),
+    db.location.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+  ]);
+  return { units, locations };
+}
+
+export async function listUnits(actor: Actor) {
+  requireAdmin(actor);
+  return db.activityUnit.findMany({ orderBy: { id: "asc" } });
+}
+
+export async function listLocations(actor: Actor) {
+  requireAdmin(actor);
+  return db.location.findMany({ orderBy: { id: "asc" } });
+}
+
+export async function listUsers(actor: Actor): Promise<UserDto[]> {
+  requireAdmin(actor);
+  const users = await db.user.findMany({
+    include: { role: true, units: true },
+    orderBy: { id: "asc" },
+  });
+  return users.map((u) => ({
+    id: u.id,
+    email: u.email,
+    fullName: u.fullName,
+    role: u.role.code as RoleCode,
+    isActive: u.isActive,
+    unitIds: u.units.map((x) => x.activityUnitId),
+  }));
+}
+
+export async function saveUnit(actor: Actor, id: number | null, payload: UnitInput) {
+  requireAdmin(actor);
+  const data = unitSchema.parse(payload);
+  await unique({ code: "รหัสงานนี้มีอยู่แล้ว" }, () =>
+    id === null
+      ? db.activityUnit.create({ data })
+      : db.activityUnit.update({ where: { id }, data }),
+  );
+}
+
+export async function saveLocation(actor: Actor, id: number | null, payload: LocationInput) {
+  requireAdmin(actor);
+  const data = locationSchema.parse(payload);
+  await unique({ name: "ชื่อสถานที่นี้มีอยู่แล้ว" }, () =>
+    id === null ? db.location.create({ data }) : db.location.update({ where: { id }, data }),
+  );
+}
+
+export async function saveUser(actor: Actor, id: number | null, payload: UserInput) {
+  requireAdmin(actor);
+  const input = userSchema.parse(payload);
+  if (id === null && !input.password)
+    throw new AppError("VALIDATION", "กรุณาตรวจสอบข้อมูล", { password: "กรุณาตั้งรหัสผ่าน" });
+  const passwordHash = input.password && (await bcrypt.hash(input.password, 12));
+
+  await unique({ email: "อีเมลนี้มีผู้ใช้แล้ว" }, () =>
+    db.$transaction((tx) => writeUser(tx, id, input, passwordHash), {
+      isolationLevel: "ReadCommitted",
+    }),
+  );
+}
+
+async function writeUser(
+  tx: Tx,
+  id: number | null,
+  input: z.output<typeof userSchema>,
+  passwordHash: string | undefined,
+) {
+  // Serialises user edits, so two admins cannot demote each other at once.
+  await tx.$queryRaw`SELECT id FROM roles WHERE code = 'ADMIN' FOR UPDATE`;
+  const role = await tx.role.findUniqueOrThrow({ where: { code: input.role } });
+  const data = {
+    email: input.email,
+    fullName: input.fullName,
+    isActive: input.isActive,
+    roleId: role.id,
+  };
+  const units = {
+    create: [...new Set(input.unitIds)].map((activityUnitId) => ({ activityUnitId })),
+  };
+
+  if (id === null) {
+    await tx.user.create({ data: { ...data, passwordHash: passwordHash!, units } });
+    return;
+  }
+  await tx.userActivityUnit.deleteMany({ where: { userId: id } });
+  await tx.user.update({
+    where: { id },
+    data: { ...data, units, ...(passwordHash ? { passwordHash } : {}) },
+  });
+  const admins = await tx.user.count({ where: { isActive: true, role: { code: "ADMIN" } } });
+  if (admins === 0)
+    throw new AppError("INVALID_STATE", "ต้องมีผู้ดูแลระบบที่ใช้งานอยู่อย่างน้อย 1 คน");
+}
+
+/** Turns database constraint errors into messages for the form. */
+async function unique(fields: Record<string, string>, write: () => Promise<unknown>) {
+  try {
+    await write();
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "P2002") throw new AppError("VALIDATION", Object.values(fields)[0], fields);
+    if (code === "P2025") throw new AppError("NOT_FOUND", "ไม่พบรายการนี้");
+    if (code === "P2003") throw new AppError("VALIDATION", "งานที่เลือกไม่มีอยู่แล้ว");
+    throw error;
+  }
+}
