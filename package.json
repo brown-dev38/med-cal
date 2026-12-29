@@ -12,7 +12,8 @@
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "admin:create": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@ant-design/cssinjs": "^2.2.0",
@@ -46,5 +47,9 @@
     "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.6",
+    "mysql2": "^3.27.0"
   }
 }

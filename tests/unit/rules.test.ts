@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scheduleChanged, statusAfterEdit } from "@/lib/booking-rules";
-import { findConflicts, type Slot } from "@/lib/conflicts";
+import { conflictFinder, type Slot } from "@/lib/conflicts";
 import { splitLinks } from "@/lib/links";
 import { canCancelBooking, canEditBooking, canManageUnit, canReviewBooking, canViewBooking } from "@/lib/permissions";
 import { bookingSchema } from "@/lib/schemas";
@@ -42,7 +42,7 @@ describe("conflicts", () => {
     id: ++n, locationId: 1, status: "PENDING", isOnline: false,
     startAt: fromLocal("2026-12-24", start), endAt: fromLocal("2026-12-24", end), ...extra,
   });
-  const clashes = (a: Slot, b: Slot) => findConflicts(a, [a, b]).length === 1;
+  const clashes = (a: Slot, b: Slot) => conflictFinder([a, b])(a).length === 1;
 
   it.each([
     ["09:00", "12:00", "12:00", "13:00", false],

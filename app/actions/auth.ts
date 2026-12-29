@@ -21,7 +21,8 @@ export async function login(input: { email: string; password: string }) {
 
 export async function saveAccount(payload: AccountInput) {
   return runAction(async () => {
-    await updateAccount(await getActor(), payload, await clientIp());
+    const session = await updateAccount(await getActor(), payload, await clientIp());
+    if (session) await createSession(session);
     refresh(); // the header shows the name
   });
 }

@@ -49,6 +49,9 @@ export async function runRoute(fn: () => Promise<unknown>): Promise<Response> {
       : Response.json(result ?? null, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const failure = toFailure(error);
-    return Response.json(failure, { status: HTTP_STATUS[failure.code] });
+    return Response.json(failure, {
+      status: HTTP_STATUS[failure.code],
+      headers: { "Cache-Control": "no-store" },
+    });
   }
 }

@@ -217,7 +217,11 @@ async function writeUser(
   await tx.userActivityUnit.deleteMany({ where: { userId: id } });
   const after = await tx.user.update({
     where: { id },
-    data: { ...data, units, ...(passwordHash ? { passwordHash } : {}) },
+    data: {
+      ...data,
+      units,
+      ...(passwordHash ? { passwordHash, sessionVersion: { increment: 1 } } : {}),
+    },
     include: userInclude,
   });
   const admins = await tx.user.count({ where: { isActive: true, role: { code: "ADMIN" } } });

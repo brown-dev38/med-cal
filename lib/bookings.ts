@@ -3,7 +3,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { writeAudit } from "./audit";
 import { diffValues } from "./audit-diff";
 import { scheduleChanged, statusAfterEdit } from "./booking-rules";
-import { findConflicts, hasHard, OCCUPYING, type Slot } from "./conflicts";
+import { conflictFinder, hasHard, OCCUPYING, type Slot } from "./conflicts";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import { STATUS_META } from "./labels";
@@ -30,7 +30,7 @@ const include = {
 } satisfies Prisma.ActivityBookingInclude;
 type Row = Prisma.ActivityBookingGetPayload<{ include: typeof include }>;
 
-const slot = (r: Row): Slot => ({
+const slot = (r: Omit<Slot, "isOnline"> & { location: { isOnline: boolean } }): Slot => ({
   id: r.id,
   locationId: r.locationId,
   startAt: r.startAt,
@@ -64,10 +64,10 @@ function toDto(actor: Actor, r: Row, conflicts: { status: BookingStatus }[]): Bo
 }
 
 /** Rows that could clash with any of `rows`, loaded with a single query. */
-async function loadRivals(rows: Row[]): Promise<Row[]> {
+async function loadRivals(rows: Row[]): Promise<Slot[]> {
   const rooms = rows.filter((r) => !r.location.isOnline && OCCUPYING.includes(r.status));
   if (!rooms.length) return [];
-  return db.activityBooking.findMany({
+  const rivals = await db.activityBooking.findMany({
     where: {
       deletedAt: null,
       status: { in: OCCUPYING },
@@ -75,14 +75,14 @@ async function loadRivals(rows: Row[]): Promise<Row[]> {
       startAt: { lt: new Date(Math.max(...rooms.map((r) => r.endAt.getTime()))) },
       endAt: { gt: new Date(Math.min(...rooms.map((r) => r.startAt.getTime()))) },
     },
-    include,
-    orderBy: { startAt: "asc" },
+    select: { id: true, locationId: true, startAt: true, endAt: true, status: true },
   });
+  return rivals.map((r) => ({ ...r, isOnline: false }));
 }
 
 async function toDtos(actor: Actor, rows: Row[]) {
-  const rivals = isStaff(actor) ? (await loadRivals(rows)).map(slot) : [];
-  return rows.map((r) => toDto(actor, r, findConflicts(slot(r), rivals)));
+  const conflictsOf = conflictFinder(isStaff(actor) ? await loadRivals(rows) : []);
+  return rows.map((r) => toDto(actor, r, conflictsOf(slot(r))));
 }
 
 /** Row-level visibility. Always combined with the caller's own filters using AND. */
@@ -147,16 +147,21 @@ export async function getBookingDetail(actor: Actor, id: number): Promise<Bookin
   });
   if (!row || !canViewBooking(actor, row))
     throw new AppError("NOT_FOUND", "ไม่พบกิจกรรมนี้");
-  const rivals = isStaff(actor) ? await loadRivals([row]) : [];
-  const bySlot = findConflicts(slot(row), rivals.map(slot));
-  const rows = rivals.filter((r) => bySlot.some((s) => s.id === r.id));
+  const rivals =
+    isStaff(actor) && !row.location.isOnline && OCCUPYING.includes(row.status)
+      ? await db.activityBooking.findMany({
+          where: conflictWhere(row),
+          include,
+          orderBy: { startAt: "asc" },
+        })
+      : [];
   return {
-    ...toDto(actor, row, bySlot),
+    ...toDto(actor, row, rivals),
     attachments:
       actor.id === null
         ? []
         : row.attachments.map((a) => ({ id: a.id, fileName: a.fileName, fileSize: a.fileSize })),
-    conflicts: await toDtos(actor, rows),
+    conflicts: await toDtos(actor, rivals),
   };
 }
 

@@ -35,7 +35,7 @@ it("needs the current password to change the email or password", async () => {
   await expect(updateAccount(me, { ...next, currentPassword: "nope" }, ip)).rejects.toMatchObject(wrong);
   await expect(updateAccount(me, { email: `x${email}`, fullName: "x" }, ip)).rejects.toMatchObject(wrong);
   await updateAccount(me, { ...next, currentPassword: "old-password" }, ip);
-  expect(await verifyCredentials(email, "new-password", ip)).toBe(me.id);
+  expect(await verifyCredentials(email, "new-password", ip)).toEqual({ id: me.id, sessionVersion: 1 });
   await expect(verifyCredentials(email, "old-password", ip)).rejects.toThrow();
 });
 it("rejects visitors and emails already in use", async () => {

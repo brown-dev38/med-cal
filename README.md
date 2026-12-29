@@ -2,7 +2,10 @@
 
 Next.js 16 (App Router) · Prisma 7 · MySQL · Ant Design 6 · Tailwind CSS 4 · FullCalendar 7
 
-## ติดตั้ง
+- [คู่มือการใช้งาน](docs/user-guide.md) สำหรับผู้ใช้ทุกบทบาท
+- [คู่มือขึ้น production](docs/production.md) ด้วย IIS และ pm2 รวมถึงการเริ่มเองเมื่อเปิดเครื่อง อัปเดต และสำรองข้อมูล
+
+## ติดตั้งบนเครื่องพัฒนา
 
 ต้องมี Node.js 24 และ MySQL 8.4 ขึ้นไป บัญชี MySQL ที่ใช้พัฒนาต้องมีสิทธิ์สร้างฐานข้อมูล
 
@@ -65,6 +68,7 @@ npm run dev
 | `npm run typecheck` / `npm run lint` | ตรวจ type และรูปแบบโค้ด |
 | `npm test` | unit test |
 | `npm run test:integration` | ทดสอบกับ MySQL จริง **ล้างข้อมูลใน `TEST_DATABASE_URL` ทุกครั้ง** |
+| `npm run admin:create -- อีเมล "ชื่อ"` | สร้างผู้ดูแลระบบคนแรก หรือกู้บัญชีที่ลืมรหัสผ่าน |
 | `npm run build` และ `npm start` | รันแบบ production (ใช้ `npx prisma migrate deploy` แทน `db:migrate`) |
 
 ## โครงสร้าง
@@ -73,6 +77,7 @@ npm run dev
 - `app/actions/` Server Actions สำหรับเขียนข้อมูล
 - `app/api/` Route Handlers สำหรับอ่านข้อมูลและไฟล์แนบ
 - `components/` ส่วนติดต่อผู้ใช้
+- `deploy/` หน้าปิดปรับปรุง `web.config` ของ IIS และสคริปต์ให้ pm2 เริ่มเมื่อเปิดเครื่อง
 
 ## ข้อควรรู้
 
@@ -81,4 +86,6 @@ npm run dev
 - **การอนุมัติ** ล็อกแถวการจองแล้วแถวสถานที่ (`SELECT … FOR UPDATE`) การอนุมัติห้องเดียวกันพร้อมกันจึงผ่านได้เพียงรายการเดียว
 - **ไฟล์แนบ** อยู่ใน `storage/uploads` ต้องสำรองข้อมูลโฟลเดอร์นี้คู่กับฐานข้อมูล
 - **production ต้องใช้ HTTPS** เพราะ cookie ของ session ตั้งเป็น `Secure`
+- **Session** ผูกกับ `users.session_version` ซึ่งเพิ่มทุกครั้งที่เปลี่ยนรหัสผ่าน session เก่าจึงใช้ไม่ได้ทันที
+- **`overrides` ใน `package.json`** บังคับ `effect` และ `mysql2` (ใช้โดยคำสั่ง `prisma` เท่านั้น) ให้เป็นรุ่นที่แก้ช่องโหว่แล้ว ลบออกได้เมื่อ Prisma อัปเดตเอง
 - **Prisma** ล็อกไว้ที่ 7.10.1 เพราะ Prisma 8 ยังรองรับ MySQL แบบ Early Access

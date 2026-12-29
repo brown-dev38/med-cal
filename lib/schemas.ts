@@ -85,7 +85,7 @@ export const idSchema = z.coerce.number().int().positive();
 export const adminNoteSchema = text(2000, "เหตุผลหรือข้อเสนอแนะ");
 
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email("อีเมลไม่ถูกต้อง")),
+  email: z.string().trim().toLowerCase().max(191).pipe(z.email("อีเมลไม่ถูกต้อง")),
   password: z.string().min(1, "กรุณาระบุรหัสผ่าน").max(200),
 });
 

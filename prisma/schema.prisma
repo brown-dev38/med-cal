@@ -26,16 +26,18 @@ model Role {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  roleId       Int      @map("role_id")
-  email        String   @unique @db.VarChar(191)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  fullName     String   @map("full_name") @db.VarChar(150)
-  isActive     Boolean  @default(true) @map("is_active")
+  id             Int      @id @default(autoincrement())
+  roleId         Int      @map("role_id")
+  email          String   @unique @db.VarChar(191)
+  passwordHash   String   @map("password_hash") @db.VarChar(255)
+  fullName       String   @map("full_name") @db.VarChar(150)
+  isActive       Boolean  @default(true) @map("is_active")
   /// Belongs to every unit, including ones added later. `units` is then ignored.
-  allUnits     Boolean  @default(false) @map("all_units")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  allUnits       Boolean  @default(false) @map("all_units")
+  /// Raised when the password changes, which ends every session signed in with the old one.
+  sessionVersion Int      @default(0) @map("session_version")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
   role             Role                @relation(fields: [roleId], references: [id])
   units            UserActivityUnit[]
@@ -125,6 +127,7 @@ model ActivityBooking {
 
   @@index([locationId, status, startAt, endAt])
   @@index([activityUnitId, startAt, endAt])
+  @@index([status, endAt])
   @@map("activity_bookings")
 }
 

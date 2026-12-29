@@ -7,24 +7,32 @@ import { Alert, Badge, Button, Segmented, Skeleton } from "antd";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 import useSWR from "swr";
-import { BookingFormModal } from "@/components/booking/booking-form-modal";
-import { ConflictModal } from "@/components/booking/conflict-modal";
-import { DetailModal } from "@/components/booking/detail-modal";
 import { STATUS_META } from "@/lib/labels";
 import { addDays, dateKey, lastDateKey, monthStart } from "@/lib/time";
 import type { BookingDetail, BookingDto, BookingStatus, MasterData, RoleCode } from "@/lib/types";
 import { DailyPanel } from "./daily-panel";
 import { holidayMap } from "./day-style";
 import { KpiCards } from "./kpi-cards";
-import { ListView } from "./list-view";
 import type { Period } from "./period";
-import { QueueView } from "./queue-view";
 import { bookingsUrl } from "./urls";
 
 const EventCalendar = dynamic(() => import("./event-calendar"), {
   ssr: false,
   loading: () => <Skeleton active className="p-5" paragraph={{ rows: 12 }} />,
 });
+
+// Loaded when first opened, so the calendar itself appears sooner.
+const ListView = dynamic(() => import("./list-view").then((m) => m.ListView));
+const QueueView = dynamic(() => import("./queue-view").then((m) => m.QueueView));
+const DetailModal = dynamic(() =>
+  import("@/components/booking/detail-modal").then((m) => m.DetailModal),
+);
+const ConflictModal = dynamic(() =>
+  import("@/components/booking/conflict-modal").then((m) => m.ConflictModal),
+);
+const BookingFormModal = dynamic(() =>
+  import("@/components/booking/booking-form-modal").then((m) => m.BookingFormModal),
+);
 
 type Tab = "calendar" | "list" | "queue";
 type Dialog =
