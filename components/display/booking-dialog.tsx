@@ -62,7 +62,7 @@ export function BookingDialog({ booking: b, onClose }: { booking: BookingDto; on
           </p>
         )}
         <p>
-          <UserOutlined /> ผู้ขอจอง: {b.creatorName}
+          <UserOutlined /> ผู้รับผิดชอบ: {b.creatorName}
         </p>
         <div className="min-h-[3em] overflow-y-auto rounded-[0.6em] bg-slate-50 p-[0.8em] wrap-anywhere whitespace-pre-wrap">
           {b.description || "ไม่มีรายละเอียดเพิ่มเติม"}

@@ -91,7 +91,7 @@ export function DetailModal({ id, onClose, onEdit, onOpenConflicts }: Props) {
             </div>
           )}
           <div className="flex gap-2.5">
-            <UserOutlined /> ผู้ขอจอง: {b.creatorName}
+            <UserOutlined /> ผู้รับผิดชอบ: {b.creatorName}
           </div>
           <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs leading-relaxed whitespace-pre-wrap">
             {b.description || "ไม่มีรายละเอียดเพิ่มเติม"}

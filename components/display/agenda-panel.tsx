@@ -115,7 +115,7 @@ function Card({
         {b.onlineLocation && ` · ${b.onlineLocation.name}`} · {b.unit.name}
       </p>
       <p className="truncate text-slate-600">
-        <UserOutlined /> ผู้จอง: {b.creatorName}
+        <UserOutlined /> ผู้รับผิดชอบ: {b.creatorName}
       </p>
     </article>
   );
