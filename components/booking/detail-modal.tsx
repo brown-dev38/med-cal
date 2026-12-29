@@ -1,17 +1,19 @@
 "use client";
 
 import {
-  CalendarOutlined, EditOutlined, EnvironmentOutlined, FilePdfOutlined, UserOutlined,
+  CalendarOutlined, CheckOutlined, CopyOutlined, EditOutlined, EnvironmentOutlined, FilePdfOutlined, UserOutlined,
+  VideoCameraOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Input, Modal, Popconfirm, Skeleton } from "antd";
+import { Alert, Button, Input, Modal, Popconfirm, Skeleton, Typography } from "antd";
 import { useState } from "react";
 import useSWR from "swr";
 import { cancelBooking } from "@/app/actions/bookings";
 import { useAction } from "@/components/use-action";
+import { splitLinks } from "@/lib/links";
 import { formatDateSpan, formatTimeSpan } from "@/lib/time";
 import type { BookingDetail } from "@/lib/types";
 import { ApproveButton } from "./approve-button";
-import { AdminNote, ConflictBadge, StatusBadge, UnitBadge } from "./badges";
+import { AdminNote, ConflictBadge, OnlineBadge, StatusBadge, UnitBadge } from "./badges";
 import { useReview } from "./use-review";
 
 interface Props {
@@ -35,6 +37,7 @@ export function DetailModal({ id, onClose, onEdit, onOpenConflicts }: Props) {
             <div className="mb-2 flex flex-wrap items-center gap-1.5">
               <UnitBadge unit={b.unit} />
               <StatusBadge status={b.status} />
+              <OnlineBadge location={b.onlineLocation} />
             </div>
             <div className="text-lg leading-snug font-bold wrap-anywhere">{b.title}</div>
           </div>
@@ -54,6 +57,39 @@ export function DetailModal({ id, onClose, onEdit, onOpenConflicts }: Props) {
           <div className="flex gap-2.5">
             <EnvironmentOutlined /> {b.location.name}
           </div>
+          {b.meetingUrl && (
+            <div className="flex items-start gap-2.5">
+              <VideoCameraOutlined className="mt-1" />
+              <div className="max-h-48 min-w-0 flex-1 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
+                {splitLinks(b.meetingUrl).map((part, i) =>
+                  part.isLink ? (
+                    <a
+                      key={i}
+                      href={part.text}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-indigo-600 hover:underline"
+                    >
+                      {part.text}
+                    </a>
+                  ) : (
+                    part.text
+                  ),
+                )}
+              </div>
+              <Typography.Text
+                className="shrink-0 text-xs"
+                copyable={{
+                  text: b.meetingUrl,
+                  tooltips: false,
+                  icon: [
+                    <span key="copy"><CopyOutlined /> คัดลอก</span>,
+                    <span key="copied"><CheckOutlined /> คัดลอกแล้ว</span>,
+                  ],
+                }}
+              />
+            </div>
+          )}
           <div className="flex gap-2.5">
             <UserOutlined /> ผู้ขอจอง: {b.creatorName}
           </div>
@@ -92,7 +128,7 @@ function ReviewPanel({ booking, onDone }: { booking: BookingDetail; onDone: () =
   return (
     <div className="space-y-3 border-t border-slate-100 pt-4">
       <label className="block text-xs font-medium text-slate-700">
-        หมายเหตุถึงนักวิชาการ (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)
+        หมายเหตุถึงเจ้าหน้าที่ (จำเป็นเมื่อส่งกลับ/ไม่อนุมัติ)
         <Input.TextArea
           className="mt-1"
           rows={2}
@@ -149,19 +185,26 @@ function EditPanel({
 
   return (
     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-4">
-      <Popconfirm
-        title="ยกเลิกกิจกรรมนี้?"
-        description="เมื่อยกเลิกแล้วจะแก้ไขหรือเปิดใช้อีกไม่ได้"
-        okText="ยกเลิกกิจกรรม"
-        cancelText="ไม่ใช่"
-        okButtonProps={{ danger: true }}
-        onConfirm={cancel}
+      {booking.canCancel && (
+        <Popconfirm
+          title="ยกเลิกกิจกรรมนี้?"
+          description="เมื่อยกเลิกแล้วจะแก้ไขหรือเปิดใช้อีกไม่ได้"
+          okText="ยกเลิกกิจกรรม"
+          cancelText="ไม่ใช่"
+          okButtonProps={{ danger: true }}
+          onConfirm={cancel}
+        >
+          <Button type="text" danger loading={pending}>
+            ยกเลิกกิจกรรม
+          </Button>
+        </Popconfirm>
+      )}
+      <Button
+        className="ml-auto"
+        type={booking.canReview ? "default" : "primary"}
+        icon={<EditOutlined />}
+        onClick={onEdit}
       >
-        <Button type="text" danger loading={pending}>
-          ยกเลิกกิจกรรม
-        </Button>
-      </Popconfirm>
-      <Button type={booking.canReview ? "default" : "primary"} icon={<EditOutlined />} onClick={onEdit}>
         แก้ไข
       </Button>
     </div>

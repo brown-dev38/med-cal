@@ -2,7 +2,7 @@ import type { BookingStatus, RoleCode } from "./types";
 
 export const ROLE_LABEL: Record<RoleCode, string> = {
   ADMIN: "ผู้ดูแลระบบ",
-  OFFICER: "นักวิชาการ",
+  OFFICER: "เจ้าหน้าที่",
   VIEWER: "ผู้ชม",
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  CalendarOutlined, CloseOutlined, EnvironmentOutlined, UserOutlined,
+  CalendarOutlined, CloseOutlined, EnvironmentOutlined, UserOutlined, VideoCameraOutlined,
 } from "@ant-design/icons";
 import { useEffect, useRef } from "react";
 import { formatDateSpan, formatTimeSpan } from "@/lib/time";
@@ -56,6 +56,11 @@ export function BookingDialog({ booking: b, onClose }: { booking: BookingDto; on
         <p>
           <EnvironmentOutlined /> {b.location.name}
         </p>
+        {b.onlineLocation && (
+          <p>
+            <VideoCameraOutlined /> {b.onlineLocation.name}
+          </p>
+        )}
         <p>
           <UserOutlined /> ผู้ขอจอง: {b.creatorName}
         </p>

@@ -41,6 +41,8 @@ export interface UserDto {
   fullName: string;
   role: RoleCode;
   isActive: boolean;
+  /** Belongs to every unit, whatever `unitIds` says. */
+  allUnits: boolean;
   unitIds: number[];
 }
 
@@ -73,11 +75,16 @@ export interface BookingDto {
   status: BookingStatus;
   unit: { id: number; name: string; colorHex: string };
   location: { id: number; name: string; isOnline: boolean };
+  /** Online channel used alongside `location`. */
+  onlineLocation: { id: number; name: string } | null;
+  /** Always null for visitors who have not signed in. */
+  meetingUrl: string | null;
   creatorName: string;
   adminNote: string | null;
   conflictCount: number;
   hasHardConflict: boolean;
   canEdit: boolean;
+  canCancel: boolean;
   canReview: boolean;
 }
 

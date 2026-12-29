@@ -12,8 +12,21 @@ export function canViewBooking(a: Actor, b: { status: BookingStatus; activityUni
   return b.status === "DRAFT" ? canManageUnit(a, b.activityUnitId) : true;
 }
 
-export const canEditBooking = (a: Actor, b: { status: BookingStatus; activityUnitId: number }) =>
-  b.status !== "CANCELLED" && canManageUnit(a, b.activityUnitId);
+interface Owned {
+  activityUnitId: number;
+  createdById: number;
+}
+
+/** Officers only change what they created themselves, while they still belong to its unit. */
+export const canChangeBooking = (a: Actor, b: Owned) =>
+  isAdmin(a) || (b.createdById === a.id && canManageUnit(a, b.activityUnitId));
+
+export const canEditBooking = (a: Actor, b: Owned & { status: BookingStatus }) =>
+  b.status !== "CANCELLED" && canChangeBooking(a, b);
+
+/** Officers may withdraw their own requests until these are approved. */
+export const canCancelBooking = (a: Actor, b: Owned & { status: BookingStatus }) =>
+  canEditBooking(a, b) && (isAdmin(a) || b.status !== "APPROVED");
 
 export const canReviewBooking = (a: Actor, b: { status: BookingStatus }) =>
   isAdmin(a) && (b.status === "PENDING" || b.status === "REVISION");

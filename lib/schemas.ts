@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { splitLinks } from "./links";
 import { BOOKING_STATUSES, ROLE_CODES } from "./types";
 import { toRange } from "./time";
 
@@ -13,6 +14,13 @@ export const bookingSchema = z
     title: text(200, "ชื่อกิจกรรม"),
     activityUnitId: z.number("กรุณาเลือกงานกิจกรรม").int().positive(),
     locationId: z.number("กรุณาเลือกสถานที่").int().positive(),
+    onlineLocationId: id.nullable(),
+    // Often a whole pasted invitation with the meeting ID and passcode.
+    meetingUrl: z
+      .string()
+      .trim()
+      .max(5000, "ลิงก์ประชุมยาวเกิน 5000 ตัวอักษร")
+      .refine((v) => !v || splitLinks(v).some((p) => p.isLink), "ต้องมีลิงก์ที่ขึ้นต้นด้วย https://"),
     startDate: date,
     endDate: date,
     startTime: time,
@@ -101,11 +109,20 @@ export const userSchema = z.object({
   fullName: text(150, "ชื่อ-สกุล"),
   role: z.enum(ROLE_CODES),
   isActive: z.boolean(),
+  allUnits: z.boolean(),
   unitIds: z.array(id),
   /** Required when creating; leave out to keep the current password. */
   password: password.optional(),
 });
 export type UserInput = z.input<typeof userSchema>;
+
+/** What people may change about themselves. Role and units stay with the admins. */
+export const accountSchema = userSchema.pick({ email: true, fullName: true }).extend({
+  /** Needed to change the email or the password. */
+  currentPassword: z.string().max(200).optional(),
+  newPassword: password.optional(),
+});
+export type AccountInput = z.input<typeof accountSchema>;
 
 export function fieldErrors(error: z.ZodError) {
   const out: Record<string, string> = {};

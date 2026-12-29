@@ -2,7 +2,7 @@
 
 import { EnvironmentOutlined, LeftOutlined, PlusOutlined, RightOutlined } from "@ant-design/icons";
 import { Button, Empty, Skeleton } from "antd";
-import { AdminNote, ConflictBadge, StatusBadge, UnitBadge } from "@/components/booking/badges";
+import { AdminNote, ConflictBadge, OnlineBadge, StatusBadge, UnitBadge } from "@/components/booking/badges";
 import { addDays, formatThaiDate, formatTimeSpan, occursOn, thaiDayName } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
 
@@ -90,6 +90,7 @@ export function DailyPanel(p: Props) {
                 <span className="flex flex-wrap items-center gap-1.5">
                   <UnitBadge unit={b.unit} />
                   <StatusBadge status={b.status} />
+                  <OnlineBadge location={b.onlineLocation} />
                 </span>
                 <span className="text-[11px] font-semibold whitespace-nowrap text-slate-600">
                   {formatTimeSpan(b)}

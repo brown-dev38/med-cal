@@ -20,12 +20,15 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     include: { role: true, units: true },
   });
   if (!user?.isActive) return null;
+  const unitIds = user.allUnits
+    ? (await db.activityUnit.findMany({ select: { id: true } })).map((u) => u.id)
+    : user.units.map((u) => u.activityUnitId);
   return {
     id: user.id,
     fullName: user.fullName,
     email: user.email,
     role: user.role.code as RoleCode,
-    unitIds: user.units.map((u) => u.activityUnitId),
+    unitIds,
   };
 });
 

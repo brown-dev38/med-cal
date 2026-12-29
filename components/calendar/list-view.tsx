@@ -5,7 +5,7 @@ import { Alert, Button, Empty, Input, Skeleton, Table } from "antd";
 import dayjs from "dayjs";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
-import { StatusBadge, UnitBadge } from "@/components/booking/badges";
+import { OnlineBadge, StatusBadge, UnitBadge } from "@/components/booking/badges";
 import { ThaiDatePicker } from "@/components/thai-date-picker";
 import { addDays, formatDateSpan, formatTimeSpan } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
@@ -95,7 +95,15 @@ export function ListView({ period, matches, onOpen }: Props) {
             },
             { title: "กิจกรรม", dataIndex: "title", className: "font-medium" },
             { title: "งานกิจกรรม", render: (_, b) => <UnitBadge unit={b.unit} /> },
-            { title: "สถานที่", render: (_, b) => b.location.name },
+            {
+              title: "สถานที่",
+              render: (_, b) => (
+                <span className="flex flex-wrap items-center gap-1.5">
+                  {b.location.name}
+                  <OnlineBadge location={b.onlineLocation} />
+                </span>
+              ),
+            },
             { title: "สถานะ", render: (_, b) => <StatusBadge status={b.status} /> },
             {
               title: "จัดการ",

@@ -1,6 +1,6 @@
 "use client";
 
-import { DiffOutlined, WarningOutlined } from "@ant-design/icons";
+import { DiffOutlined, VideoCameraOutlined, WarningOutlined } from "@ant-design/icons";
 import { STATUS_META } from "@/lib/labels";
 import type { BookingDto, BookingStatus } from "@/lib/types";
 
@@ -20,6 +20,13 @@ export const StatusBadge = ({ status }: { status: BookingStatus }) => (
     {STATUS_META[status].label}
   </span>
 );
+
+export const OnlineBadge = ({ location }: { location: BookingDto["onlineLocation"] }) =>
+  location && (
+    <span className="rounded-md border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-700">
+      <VideoCameraOutlined /> {location.name}
+    </span>
+  );
 
 export function ConflictBadge({
   booking: b,

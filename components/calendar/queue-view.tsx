@@ -3,7 +3,7 @@
 import { CalendarOutlined, EnvironmentOutlined } from "@ant-design/icons";
 import { Alert, Button, Empty, Skeleton } from "antd";
 import { ApproveButton } from "@/components/booking/approve-button";
-import { AdminNote, ConflictBadge, StatusBadge, UnitBadge } from "@/components/booking/badges";
+import { AdminNote, ConflictBadge, OnlineBadge, StatusBadge, UnitBadge } from "@/components/booking/badges";
 import { useReview } from "@/components/booking/use-review";
 import { formatDateSpan, formatTimeSpan } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
@@ -65,6 +65,7 @@ function QueueItem({
         <div className="flex flex-wrap items-center gap-1.5">
           <UnitBadge unit={b.unit} />
           <StatusBadge status={b.status} />
+          <OnlineBadge location={b.onlineLocation} />
           <span className="text-[11px] text-slate-500">• {b.creatorName}</span>
         </div>
         <div className="text-sm font-semibold text-slate-900 wrap-anywhere">{b.title}</div>

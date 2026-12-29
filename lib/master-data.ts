@@ -52,6 +52,7 @@ export async function listUsers(actor: Actor): Promise<UserDto[]> {
     fullName: u.fullName,
     role: u.role.code as RoleCode,
     isActive: u.isActive,
+    allUnits: u.allUnits,
     unitIds: u.units.map((x) => x.activityUnitId),
   }));
 }
@@ -69,7 +70,7 @@ export async function saveUnit(actor: Actor, id: number | null, payload: UnitInp
 export async function saveLocation(actor: Actor, id: number | null, payload: LocationInput) {
   requireAdmin(actor);
   const data = locationSchema.parse(payload);
-  await unique({ name: "ชื่อสถานที่นี้มีอยู่แล้ว" }, () =>
+  await unique({ name: "มีสถานที่หรือช่องทางออนไลน์ชื่อนี้อยู่แล้ว" }, () =>
     id === null ? db.location.create({ data }) : db.location.update({ where: { id }, data }),
   );
 }
@@ -116,6 +117,7 @@ async function writeUser(
     email: input.email,
     fullName: input.fullName,
     isActive: input.isActive,
+    allUnits: input.allUnits,
     roleId: role.id,
   };
   const units = {
@@ -137,7 +139,7 @@ async function writeUser(
 }
 
 /** Turns database constraint errors into messages for the form. */
-async function unique(fields: Record<string, string>, write: () => Promise<unknown>) {
+export async function unique(fields: Record<string, string>, write: () => Promise<unknown>) {
   try {
     await write();
   } catch (error) {

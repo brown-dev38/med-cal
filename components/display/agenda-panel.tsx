@@ -1,6 +1,6 @@
 "use client";
 
-import { EnvironmentOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
+import { EnvironmentOutlined, LeftOutlined, RightOutlined, UserOutlined } from "@ant-design/icons";
 import { agendaPages, type AgendaItem } from "@/lib/agenda";
 import { dateKey, formatDateSpan, formatThaiDate, formatTimeSpan, thaiDayName } from "@/lib/time";
 import type { BookingDto } from "@/lib/types";
@@ -111,7 +111,11 @@ function Card({
         </button>
       </h3>
       <p className="truncate text-slate-600">
-        <EnvironmentOutlined /> {b.location.name} · {b.unit.name}
+        <EnvironmentOutlined /> {b.location.name}
+        {b.onlineLocation && ` · ${b.onlineLocation.name}`} · {b.unit.name}
+      </p>
+      <p className="truncate text-slate-600">
+        <UserOutlined /> ผู้จอง: {b.creatorName}
       </p>
     </article>
   );

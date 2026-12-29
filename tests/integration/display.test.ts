@@ -23,6 +23,6 @@ it("shows public screens only approved bookings, without staff-only fields", asy
   const response = await GET(new NextRequest(url));
   const { bookings }: { bookings: BookingDto[] } = await response.json();
   expect(bookings).toMatchObject([
-    { title: "APPROVED", adminNote: null, conflictCount: 0, canEdit: false, canReview: false },
+    { title: "APPROVED", creatorName: code, adminNote: null, conflictCount: 0, canEdit: false, canReview: false },
   ]);
 });

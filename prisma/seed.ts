@@ -12,7 +12,7 @@ const db = new PrismaClient({ adapter: new PrismaMariaDb(process.env.DATABASE_UR
 
 const ROLES = [
   ["ADMIN", "หัวหน้างานวิชาการ / ผู้ดูแลระบบ"],
-  ["OFFICER", "นักวิชาการประจำงาน"],
+  ["OFFICER", "เจ้าหน้าที่ประจำงาน"],
   ["VIEWER", "ผู้ชมทั่วไป / ผู้บริหาร"],
 ];
 const UNITS = [
@@ -30,8 +30,8 @@ const LOCATIONS: [string, number | null, boolean][] = [
 ];
 const USERS: [string, string, string, string[]][] = [
   ["admin@example.com", "หัวหน้างานวิชาการ", "ADMIN", []],
-  ["student@example.com", "นักวิชาการ (งานนิสิต)", "OFFICER", ["STUDENT"]],
-  ["eval@example.com", "นักวิชาการ (งานวัดผล)", "OFFICER", ["EVAL"]],
+  ["student@example.com", "เจ้าหน้าที่ (งานนิสิต)", "OFFICER", ["STUDENT"]],
+  ["eval@example.com", "เจ้าหน้าที่ (งานวัดผล)", "OFFICER", ["EVAL"]],
   ["viewer@example.com", "ผู้บริหาร", "VIEWER", []],
 ];
 

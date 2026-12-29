@@ -1,6 +1,6 @@
 "use client";
 
-import { Form, Input, Select, Switch } from "antd";
+import { Checkbox, Form, Input, Select, Switch, Tag } from "antd";
 import { saveUser } from "@/app/actions/admin";
 import { UnitBadge } from "@/components/booking/badges";
 import { ROLE_LABEL } from "@/lib/labels";
@@ -17,8 +17,11 @@ export function UsersAdmin({ rows, units }: { rows: UserDto[]; units: UnitDto[] 
       save={(id, input) => saveUser(id, { ...input, password: input.password || undefined })}
       toForm={(u) =>
         u
-          ? { email: u.email, fullName: u.fullName, role: u.role, unitIds: u.unitIds, isActive: u.isActive }
-          : { role: "OFFICER", unitIds: [], isActive: true }
+          ? {
+              email: u.email, fullName: u.fullName, role: u.role,
+              allUnits: u.allUnits, unitIds: u.unitIds, isActive: u.isActive,
+            }
+          : { role: "OFFICER", allUnits: false, unitIds: [], isActive: true }
       }
       columns={[
         { title: "ชื่อ-สกุล", dataIndex: "fullName" },
@@ -26,11 +29,14 @@ export function UsersAdmin({ rows, units }: { rows: UserDto[]; units: UnitDto[] 
         { title: "บทบาท", render: (_, u) => ROLE_LABEL[u.role] },
         {
           title: "งานที่สังกัด",
-          render: (_, u) => (
-            <span className="flex flex-wrap gap-1">
-              {units.filter((x) => u.unitIds.includes(x.id)).map((x) => <UnitBadge key={x.id} unit={x} />)}
-            </span>
-          ),
+          render: (_, u) =>
+            u.allUnits ? (
+              <Tag color="blue">ทุกงาน</Tag>
+            ) : (
+              <span className="flex flex-wrap gap-1">
+                {units.filter((x) => u.unitIds.includes(x.id)).map((x) => <UnitBadge key={x.id} unit={x} />)}
+              </span>
+            ),
         },
         { title: "สถานะ", render: (_, u) => <ActiveTag active={u.isActive} /> },
       ]}
@@ -57,16 +63,24 @@ export function UsersAdmin({ rows, units }: { rows: UserDto[]; units: UnitDto[] 
           <Form.Item name="role" label="บทบาท">
             <Select options={ROLE_CODES.map((value) => ({ value, label: ROLE_LABEL[value] }))} />
           </Form.Item>
-          <Form.Item
-            name="unitIds"
-            label="งานที่สังกัด"
-            extra="นักวิชาการจองและแก้ไขได้เฉพาะงานที่สังกัด ส่วนผู้ดูแลระบบทำได้ทุกงาน"
-          >
-            <Select
-              mode="multiple"
-              showSearch={{ optionFilterProp: "label" }}
-              options={units.map((u) => ({ value: u.id, label: u.name }))}
-            />
+          <Form.Item name="allUnits" valuePropName="checked" className="mb-2">
+            <Checkbox>สังกัดทุกงาน (รวมงานที่เพิ่มภายหลัง)</Checkbox>
+          </Form.Item>
+          <Form.Item noStyle dependencies={["allUnits"]}>
+            {({ getFieldValue }) => (
+              <Form.Item
+                name="unitIds"
+                label="งานที่สังกัด"
+                extra="เจ้าหน้าที่จองได้เฉพาะงานที่สังกัด และแก้ไขได้เฉพาะกิจกรรมของตัวเอง ส่วนผู้ดูแลระบบทำได้ทั้งหมด"
+              >
+                <Select
+                  mode="multiple"
+                  disabled={getFieldValue("allUnits")}
+                  showSearch={{ optionFilterProp: "label" }}
+                  options={units.map((u) => ({ value: u.id, label: u.name }))}
+                />
+              </Form.Item>
+            )}
           </Form.Item>
           <Form.Item name="isActive" label="เปิดใช้งาน" valuePropName="checked">
             <Switch />

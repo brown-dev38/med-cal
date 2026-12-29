@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { scheduleChanged, statusAfterEdit } from "@/lib/booking-rules";
 import { findConflicts, type Slot } from "@/lib/conflicts";
-import { canEditBooking, canManageUnit, canReviewBooking, canViewBooking } from "@/lib/permissions";
+import { splitLinks } from "@/lib/links";
+import { canCancelBooking, canEditBooking, canManageUnit, canReviewBooking, canViewBooking } from "@/lib/permissions";
 import { bookingSchema } from "@/lib/schemas";
 import { dateKey, formatDateSpan, fromLocal, lastDateKey, monthStart, occursOn, timeKey, toRange } from "@/lib/time";
 import { BOOKING_STATUSES, type Actor, type BookingStatus } from "@/lib/types";
@@ -107,19 +108,52 @@ describe("permissions", () => {
   it("limits writing to own units and reviewing to admins", () => {
     expect(canManageUnit(viewer, 10)).toBe(false);
     expect(canManageUnit(officer, 11)).toBe(false);
-    expect(canEditBooking(officer, { status: "APPROVED", activityUnitId: 10 })).toBe(true);
-    expect(canEditBooking(admin, { status: "CANCELLED", activityUnitId: 10 })).toBe(false);
+    expect(canEditBooking(officer, { status: "APPROVED", activityUnitId: 10, createdById: 2 })).toBe(true);
+    expect(canEditBooking(officer, { status: "PENDING", activityUnitId: 10, createdById: 1 })).toBe(false);
+    expect(canEditBooking(officer, { status: "PENDING", activityUnitId: 11, createdById: 2 })).toBe(false);
+    expect(canEditBooking(admin, { status: "PENDING", activityUnitId: 10, createdById: 2 })).toBe(true);
+    expect(canEditBooking(admin, { status: "CANCELLED", activityUnitId: 10, createdById: 3 })).toBe(false);
     expect(canReviewBooking(officer, { status: "PENDING" })).toBe(false);
     expect(canReviewBooking(admin, { status: "PENDING" })).toBe(true);
     expect(canReviewBooking(admin, { status: "APPROVED" })).toBe(false);
   });
 });
 
+describe("cancelling", () => {
+  const owner: Actor = { id: 2, role: "OFFICER", unitIds: [10] };
+  const allowed = (a: Actor) =>
+    BOOKING_STATUSES.filter((status) => canCancelBooking(a, { status, activityUnitId: 10, createdById: 2 }));
+
+  it("lets officers withdraw their own requests until approved", () => {
+    expect(allowed(owner)).toEqual(["DRAFT", "PENDING", "REVISION", "REJECTED"]);
+  });
+  it("refuses colleagues, owners who left the unit, viewers and guests", () => {
+    for (const a of [{ ...owner, id: 3 }, { ...owner, unitIds: [11] }, { ...owner, role: "VIEWER" as const }, { ...owner, id: null }])
+      expect(allowed(a)).toEqual([]);
+  });
+  it("lets admins cancel anything not yet cancelled", () => {
+    expect(allowed({ id: 9, role: "ADMIN", unitIds: [] })).toEqual(BOOKING_STATUSES.filter((s) => s !== "CANCELLED"));
+  });
+});
+
+describe("splitLinks", () => {
+  const links = (text: string) => splitLinks(text).filter((p) => p.isLink).map((p) => p.text);
+  it("finds web links only and leaves the text unchanged", () => {
+    const text = "Zoom (https://zoom.us/j/1?pwd=a.b).\nTeams <https://teams.microsoft.com/l/x%40y/0?c=%7b%7d>\njavascript:alert(1)";
+    expect(links(text)).toEqual(["https://zoom.us/j/1?pwd=a.b", "https://teams.microsoft.com/l/x%40y/0?c=%7b%7d"]);
+    expect(splitLinks(text).map((p) => p.text).join("")).toBe(text);
+  });
+});
+
 describe("booking schema", () => {
-  const input = { ...form, title: "ทดสอบ", activityUnitId: 1, locationId: 1, description: "", intent: "submit" };
+  const input = { ...form, title: "ทดสอบ", activityUnitId: 1, locationId: 1, onlineLocationId: null, meetingUrl: "", description: "", intent: "submit" };
   const ok = (extra: object) => bookingSchema.safeParse({ ...input, ...extra }).success;
   it("validates dates, order and title", () => {
     expect(ok({})).toBe(true);
+    expect(ok({ meetingUrl: " https://zoom.us/j/1?pwd=a " })).toBe(true);
+    expect(ok({ meetingUrl: "เข้าร่วม\nhttps://zoom.us/j/1\nรหัส: 1234" })).toBe(true);
+    for (const meetingUrl of ["javascript:alert(1)", "zoom.us/j/1", "https://"])
+      expect(ok({ meetingUrl })).toBe(false);
     expect(ok({ title: "   " })).toBe(false);
     expect(ok({ endTime: "09:00" })).toBe(false);
     expect(ok({ endDate: "2026-12-23" })).toBe(false);

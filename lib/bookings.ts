@@ -5,7 +5,8 @@ import { findConflicts, hasHard, OCCUPYING, type Slot } from "./conflicts";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
 import {
-  canEditBooking, canManageUnit, canReviewBooking, canViewBooking, isAdmin, isStaff,
+  canCancelBooking, canChangeBooking, canEditBooking, canManageUnit, canReviewBooking,
+  canViewBooking, isAdmin, isStaff,
 } from "./permissions";
 import {
   adminNoteSchema, bookingSchema,
@@ -17,6 +18,7 @@ import type { Actor, BookingDetail, BookingDto, BookingStatus, ConflictResult } 
 const include = {
   unit: true,
   location: true,
+  onlineLocation: { select: { id: true, name: true } },
   creator: { select: { fullName: true } },
 } satisfies Prisma.ActivityBookingInclude;
 type Row = Prisma.ActivityBookingGetPayload<{ include: typeof include }>;
@@ -42,11 +44,14 @@ function toDto(actor: Actor, r: Row, conflicts: { status: BookingStatus }[]): Bo
     status: r.status,
     unit: { id: r.unit.id, name: r.unit.name, colorHex: r.unit.colorHex },
     location: { id: r.location.id, name: r.location.name, isOnline: r.location.isOnline },
+    onlineLocation: r.onlineLocation,
+    meetingUrl: actor.id === null ? null : r.meetingUrl,
     creatorName: r.creator.fullName,
     adminNote: staff ? r.adminNote : null,
     conflictCount: staff ? conflicts.length : 0,
     hasHardConflict: staff && hasHard(conflicts),
     canEdit: canEditBooking(actor, r),
+    canCancel: canCancelBooking(actor, r),
     canReview: canReviewBooking(actor, r),
   };
 }
@@ -92,7 +97,13 @@ export async function getBookings(actor: Actor, q: BookingQuery) {
         q.unitIds ? { activityUnitId: { in: q.unitIds } } : {},
         q.statuses ? { status: { in: q.statuses } } : {},
         q.search
-          ? { OR: [{ title: { contains: q.search } }, { location: { name: { contains: q.search } } }] }
+          ? {
+              OR: [
+                { title: { contains: q.search } },
+                { location: { name: { contains: q.search } } },
+                { onlineLocation: { name: { contains: q.search } } },
+              ],
+            }
           : {},
       ],
     },
@@ -205,7 +216,8 @@ export async function updateBooking(actor: Actor, id: number, payload: BookingIn
   requireStaff(actor);
   const input = bookingSchema.parse(payload);
   return withLockedBooking(id, async (tx, current) => {
-    requireUnit(actor, current.activityUnitId);
+    if (!canChangeBooking(actor, current))
+      throw new AppError("FORBIDDEN", "แก้ไขได้เฉพาะกิจกรรมของตัวเอง");
     requireUnit(actor, input.activityUnitId);
     await requireActive(input, current);
 
@@ -226,9 +238,10 @@ export async function updateBooking(actor: Actor, id: number, payload: BookingIn
 export async function cancelBooking(actor: Actor, id: number) {
   requireStaff(actor);
   return withLockedBooking(id, async (tx, current) => {
-    requireUnit(actor, current.activityUnitId);
     if (current.status === "CANCELLED")
       throw new AppError("INVALID_STATE", "กิจกรรมนี้ถูกยกเลิกไปแล้ว");
+    if (!canCancelBooking(actor, current))
+      throw new AppError("FORBIDDEN", "ยกเลิกได้เฉพาะคำขอของตัวเองที่ยังไม่ได้รับอนุมัติ");
     await tx.activityBooking.update({ where: { id }, data: { status: "CANCELLED" } });
     return { id };
   });
@@ -299,6 +312,8 @@ const bookingData = (input: BookingInput) => ({
   description: input.description || null,
   activityUnitId: input.activityUnitId,
   locationId: input.locationId,
+  onlineLocationId: input.onlineLocationId,
+  meetingUrl: input.meetingUrl || null,
   isAllDay: input.isAllDay,
   ...toRange(input),
 });
@@ -306,7 +321,7 @@ const bookingData = (input: BookingInput) => ({
 /** Inactive units and locations can stay on a booking but cannot be newly chosen. */
 async function requireActive(
   input: BookingInput,
-  current?: { activityUnitId: number; locationId: number },
+  current?: { activityUnitId: number; locationId: number; onlineLocationId: number | null },
 ) {
   if (input.activityUnitId !== current?.activityUnitId) {
     const unit = await db.activityUnit.findUnique({ where: { id: input.activityUnitId } });
@@ -320,6 +335,13 @@ async function requireActive(
     if (!location?.isActive)
       throw new AppError("VALIDATION", "สถานที่นี้ไม่เปิดใช้งาน", {
         locationId: "สถานที่นี้ไม่เปิดใช้งาน",
+      });
+  }
+  if (input.onlineLocationId !== null && input.onlineLocationId !== current?.onlineLocationId) {
+    const online = await db.location.findUnique({ where: { id: input.onlineLocationId } });
+    if (!online?.isActive || !online.isOnline)
+      throw new AppError("VALIDATION", "ช่องทางออนไลน์นี้ไม่เปิดใช้งาน", {
+        onlineLocationId: "ช่องทางออนไลน์นี้ไม่เปิดใช้งาน",
       });
   }
 }

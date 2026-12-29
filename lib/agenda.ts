@@ -1,7 +1,7 @@
 import { dateKey, occursOn } from "./time";
 import type { BookingDto } from "./types";
 
-export const AGENDA_SLOTS = 6;
+export const AGENDA_SLOTS = 5;
 
 export interface AgendaItem {
   booking: BookingDto;

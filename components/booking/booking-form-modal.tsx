@@ -25,6 +25,8 @@ interface FormValues {
   title: string;
   activityUnitId?: number;
   locationId?: number;
+  onlineLocationId?: number;
+  meetingUrl?: string;
   startDate: Dayjs;
   endDate: Dayjs;
   startTime: Dayjs | null;
@@ -56,6 +58,8 @@ function initialValues(b: BookingDetail | null, date: string): Partial<FormValue
     title: b.title,
     activityUnitId: b.unit.id,
     locationId: b.location.id,
+    onlineLocationId: b.onlineLocation?.id,
+    meetingUrl: b.meetingUrl ?? "",
     startDate: dayjs(dateKey(b.startAt)),
     // An event ending at 00:00 really ends on that later date; only all-day is exclusive.
     endDate: dayjs(b.isAllDay ? lastDateKey(b.endAt) : dateKey(b.endAt)),
@@ -113,15 +117,34 @@ export function BookingFormModal({ booking, date, master, unitIds, onClose, onSa
 
   const units = master.units.filter((u) => !unitIds || unitIds.includes(u.id));
   const unitOptions = units.map((u) => ({ value: u.id, label: u.name }));
-  const locationOptions = master.locations.map((l) => ({
-    value: l.id,
-    label: l.capacity ? `${l.name} (${l.capacity} ที่นั่ง)` : l.name,
-  }));
+  const roomOptions = master.locations
+    .filter((l) => !l.isOnline)
+    .map((l) => ({
+      value: l.id,
+      label: l.capacity ? `${l.name} (${l.capacity} ที่นั่ง)` : l.name,
+    }));
+  const onlineOptions = master.locations
+    .filter((l) => l.isOnline)
+    .map((l) => ({ value: l.id, label: l.name }));
   // Keep showing a unit or room that was deactivated after this was booked.
   if (booking && !unitOptions.some((o) => o.value === booking.unit.id))
     unitOptions.push({ value: booking.unit.id, label: booking.unit.name });
-  if (booking && !locationOptions.some((o) => o.value === booking.location.id))
-    locationOptions.push({ value: booking.location.id, label: booking.location.name });
+  const keep = (options: typeof onlineOptions, used?: { id: number; name: string } | null) => {
+    if (used && !options.some((o) => o.value === used.id))
+      options.push({ value: used.id, label: used.name });
+  };
+  keep(booking?.location.isOnline ? onlineOptions : roomOptions, booking?.location);
+  keep(onlineOptions, booking?.onlineLocation);
+  const locationOptions = [
+    { label: "สถานที่ / ห้องประชุม", options: roomOptions },
+    { label: "ออนไลน์อย่างเดียว (ไม่ใช้ห้อง)", options: onlineOptions },
+  ].filter((group) => group.options.length);
+  const locationId = values ? values.locationId : booking?.location.id;
+  const location =
+    master.locations.find((l) => l.id === locationId) ??
+    (booking?.location.id === locationId ? booking?.location : undefined);
+  const hasOnline =
+    location?.isOnline || !!(values ? values.onlineLocationId : booking?.onlineLocation);
 
   async function save(intent: SaveIntent) {
     const v = form.getFieldsValue();
@@ -130,6 +153,9 @@ export function BookingFormModal({ booking, date, master, unitIds, onClose, onSa
       title: v.title ?? "",
       activityUnitId: v.activityUnitId,
       locationId: v.locationId,
+      // Fields that are not on screen are not sent, so they are cleared.
+      onlineLocationId: v.onlineLocationId ?? null,
+      meetingUrl: v.meetingUrl ?? "",
       description: v.description ?? "",
       intent,
       ...times,
@@ -150,8 +176,8 @@ export function BookingFormModal({ booking, date, master, unitIds, onClose, onSa
 
   function showErrors(errors: Record<string, string>) {
     const names = [
-      "title", "activityUnitId", "locationId", "startDate", "endDate",
-      "startTime", "endTime", "description",
+      "title", "activityUnitId", "locationId", "onlineLocationId", "meetingUrl", "startDate",
+      "endDate", "startTime", "endTime", "description",
     ] as const;
     form.setFields(names.map((name) => ({ name, errors: errors[name] ? [errors[name]] : [] })));
   }
@@ -300,6 +326,21 @@ export function BookingFormModal({ booking, date, master, unitIds, onClose, onSa
           )}
         </div>
 
+        {/* An online location already is the channel. */}
+        {!location?.isOnline && (
+          <Form.Item name="onlineLocationId" label="ช่องทางออนไลน์ (ถ้ามี)">
+            <Select allowClear placeholder="ไม่ใช้" options={onlineOptions} />
+          </Form.Item>
+        )}
+        {hasOnline && (
+          <Form.Item name="meetingUrl" label="ลิงก์ประชุม (ถ้ามี)" extra="เห็นเฉพาะผู้ที่เข้าสู่ระบบ">
+            <Input.TextArea
+              autoSize={{ minRows: 3, maxRows: 8 }}
+              maxLength={5000}
+              placeholder="วางลิงก์ หรือข้อความเชิญประชุมทั้งหมด เช่น https://..."
+            />
+          </Form.Item>
+        )}
         <Form.Item name="description" label="รายละเอียดเพิ่มเติม">
           <Input.TextArea rows={3} maxLength={5000} placeholder="ระบุวัตถุประสงค์ กลุ่มเป้าหมาย หรือหมายเหตุ..." />
         </Form.Item>

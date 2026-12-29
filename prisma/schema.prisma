@@ -32,6 +32,8 @@ model User {
   passwordHash String   @map("password_hash") @db.VarChar(255)
   fullName     String   @map("full_name") @db.VarChar(150)
   isActive     Boolean  @default(true) @map("is_active")
+  /// Belongs to every unit, including ones added later. `units` is then ignored.
+  allUnits     Boolean  @default(false) @map("all_units")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
@@ -75,7 +77,8 @@ model Location {
   isOnline Boolean @default(false) @map("is_online")
   isActive Boolean @default(true) @map("is_active")
 
-  bookings ActivityBooking[]
+  bookings       ActivityBooking[] @relation("BookingLocation")
+  onlineBookings ActivityBooking[] @relation("BookingOnlineLocation")
 
   @@map("locations")
 }
@@ -91,28 +94,33 @@ model Holiday {
 
 /// start_at / end_at are UTC instants describing the half-open range [start, end).
 model ActivityBooking {
-  id             Int           @id @default(autoincrement())
-  activityUnitId Int           @map("activity_unit_id")
-  locationId     Int           @map("location_id")
-  createdById    Int           @map("created_by")
-  approvedById   Int?          @map("approved_by")
-  title          String        @db.VarChar(200)
-  description    String?       @db.Text
-  startAt        DateTime      @map("start_at")
-  endAt          DateTime      @map("end_at")
-  isAllDay       Boolean       @default(false) @map("is_all_day")
-  status         BookingStatus @default(PENDING)
-  adminNote      String?       @map("admin_note") @db.Text
-  approvedAt     DateTime?     @map("approved_at")
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
-  deletedAt      DateTime?     @map("deleted_at")
+  id               Int           @id @default(autoincrement())
+  activityUnitId   Int           @map("activity_unit_id")
+  locationId       Int           @map("location_id")
+  createdById      Int           @map("created_by")
+  approvedById     Int?          @map("approved_by")
+  title            String        @db.VarChar(200)
+  description      String?       @db.Text
+  startAt          DateTime      @map("start_at")
+  endAt            DateTime      @map("end_at")
+  isAllDay         Boolean       @default(false) @map("is_all_day")
+  /// An online location used alongside a room, which is still occupied.
+  onlineLocationId Int?          @map("online_location_id")
+  /// A link or a whole pasted invitation. Only shown to people who are signed in.
+  meetingUrl       String?       @map("meeting_url") @db.Text
+  status           BookingStatus @default(PENDING)
+  adminNote        String?       @map("admin_note") @db.Text
+  approvedAt       DateTime?     @map("approved_at")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+  deletedAt        DateTime?     @map("deleted_at")
 
-  unit        ActivityUnit        @relation(fields: [activityUnitId], references: [id])
-  location    Location            @relation(fields: [locationId], references: [id])
-  creator     User                @relation("BookingCreator", fields: [createdById], references: [id])
-  approver    User?               @relation("BookingApprover", fields: [approvedById], references: [id])
-  attachments BookingAttachment[]
+  unit           ActivityUnit        @relation(fields: [activityUnitId], references: [id])
+  location       Location            @relation("BookingLocation", fields: [locationId], references: [id])
+  onlineLocation Location?           @relation("BookingOnlineLocation", fields: [onlineLocationId], references: [id])
+  creator        User                @relation("BookingCreator", fields: [createdById], references: [id])
+  approver       User?               @relation("BookingApprover", fields: [approvedById], references: [id])
+  attachments    BookingAttachment[]
 
   @@index([locationId, status, startAt, endAt])
   @@index([activityUnitId, startAt, endAt])

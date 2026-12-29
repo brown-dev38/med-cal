@@ -43,7 +43,7 @@ beforeEach(async () => {
   officer = await actor("OFFICER", "officer", [units[0].id]);
   other = await actor("OFFICER", "other", [units[1].id]);
   input = {
-    title: "ประชุม", activityUnitId: units[0].id, locationId: room.id,
+    title: "ประชุม", activityUnitId: units[0].id, locationId: room.id, onlineLocationId: null, meetingUrl: "",
     startDate: "2026-12-24", endDate: "2026-12-24", startTime: "09:00", endTime: "12:00",
     isAllDay: false, description: "", intent: "submit",
   };
@@ -68,6 +68,23 @@ describe("visibility", () => {
     const [raw] = await db.$queryRaw<{ s: string }[]>`
       SELECT DATE_FORMAT(start_at, '%Y-%m-%d %H:%i') s FROM activity_bookings WHERE id = ${id}`;
     expect(raw.s).toBe("2026-12-24 02:00");
+  });
+  it("adds an online channel without freeing the room or needing re-approval", async () => {
+    const { id } = await createBooking(officer, input);
+    await approveBooking(admin, id);
+    const meetingUrl = "https://zoom.us/j/1";
+    await updateBooking(officer, id, { ...input, onlineLocationId: online, meetingUrl });
+    expect(await getBookings(officer, range)).toMatchObject([{ status: "APPROVED", meetingUrl }]);
+    // Visitors see the channel but not the link.
+    const seen = { onlineLocation: { name: "Zoom" }, meetingUrl: null };
+    expect(await getBookings(guest, range)).toMatchObject([seen]);
+    expect(await getBookingDetail(guest, id)).toMatchObject(seen);
+    await createBooking(officer, input);
+    expect((await getBookingDetail(admin, id)).conflicts).toHaveLength(1);
+  });
+  it("only accepts online locations as the online channel", async () => {
+    await expect(createBooking(officer, { ...input, onlineLocationId: input.locationId }))
+      .rejects.toMatchObject({ code: "VALIDATION", fieldErrors: { onlineLocationId: expect.any(String) } });
   });
   it("hides drafts from other units", async () => {
     await createBooking(officer, { ...input, intent: "draft" });
@@ -96,12 +113,33 @@ describe("authorisation", () => {
     const { id } = await createBooking(officer, input);
     await expect(updateBooking(other, id, input)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(cancelBooking(other, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const colleague = { ...other, unitIds: officer.unitIds };
+    await expect(updateBooking(colleague, id, input)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(cancelBooking(colleague, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await getBookingDetail(colleague, id)).toMatchObject({ canEdit: false, canCancel: false });
+    await updateBooking(admin, id, input);
     await expect(approveBooking(officer, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(updateBooking(officer, id, { ...input, activityUnitId: other.unitIds[0] }))
       .rejects.toMatchObject({ code: "FORBIDDEN" });
   });
+  it("lets officers cancel their own drafts and pending requests", async () => {
+    for (const intent of ["draft", "submit"] as const) {
+      const { id } = await createBooking(officer, { ...input, intent });
+      await cancelBooking(officer, id);
+      expect(await status(id)).toBe("CANCELLED");
+    }
+  });
+  it("leaves approved bookings to admins, who can cancel once", async () => {
+    const { id } = await createBooking(officer, input);
+    await approveBooking(admin, id);
+    await expect(cancelBooking(officer, id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await status(id)).toBe("APPROVED");
+    await cancelBooking(admin, id);
+    expect(await status(id)).toBe("CANCELLED");
+    await expect(cancelBooking(admin, id)).rejects.toMatchObject({ code: "INVALID_STATE" });
+  });
   it("keeps at least one active admin", async () => {
-    const demote = { email: "admin@test.local", fullName: "a", role: "VIEWER" as const, isActive: true, unitIds: [] };
+    const demote = { email: "admin@test.local", fullName: "a", role: "VIEWER" as const, isActive: true, allUnits: false, unitIds: [] };
     await expect(saveUser(admin, admin.id, demote)).rejects.toMatchObject({ code: "INVALID_STATE" });
     await expect(saveUser(admin, null, { ...demote, password: "password1" }))
       .rejects.toMatchObject({ code: "VALIDATION", fieldErrors: { email: expect.any(String) } });
