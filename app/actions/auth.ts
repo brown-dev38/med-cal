@@ -1,22 +1,21 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
 import { updateAccount } from "@/lib/account";
-import { getActor, verifyCredentials } from "@/lib/auth";
+import { writeAudit } from "@/lib/audit";
+import { getCurrentUser, getActor, signIn } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { requestIp } from "@/lib/request-ip";
 import { runAction } from "@/lib/respond";
 import { loginSchema, type AccountInput } from "@/lib/schemas";
 import { createSession, destroySession } from "@/lib/session";
 
-async function clientIp() {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  return forwarded?.split(",")[0].trim() ?? "local";
-}
+const clientIp = async () => (await requestIp()) ?? "local";
 
 export async function login(input: { email: string; password: string }) {
   return runAction(async () => {
     const { email, password } = loginSchema.parse(input);
-    await createSession(await verifyCredentials(email, password, await clientIp()));
+    await createSession(await signIn(email, password, await clientIp()));
   });
 }
 
@@ -28,5 +27,12 @@ export async function saveAccount(payload: AccountInput) {
 }
 
 export async function logout() {
-  return runAction(destroySession);
+  return runAction(async () => {
+    const user = await getCurrentUser();
+    await destroySession();
+    if (user)
+      await writeAudit(db, user.id, {
+        action: "LOGOUT", entityType: "USER", entityId: user.id, label: user.email,
+      });
+  });
 }

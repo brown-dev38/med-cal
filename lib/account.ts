@@ -1,5 +1,7 @@
 import "server-only";
 import bcrypt from "bcryptjs";
+import { writeAudit } from "./audit";
+import { diffValues } from "./audit-diff";
 import { verifyCredentials } from "./auth";
 import { db } from "./db";
 import { AppError } from "./errors";
@@ -25,9 +27,18 @@ export async function updateAccount(actor: Actor, payload: AccountInput, client:
   }
   const passwordHash = newPassword && (await bcrypt.hash(newPassword, 12));
   await unique({ email: "อีเมลนี้มีผู้ใช้แล้ว" }, () =>
-    db.user.update({
-      where: { id: user.id },
-      data: { email, fullName, ...(passwordHash ? { passwordHash } : {}) },
+    db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { email, fullName, ...(passwordHash ? { passwordHash } : {}) },
+      });
+      await writeAudit(tx, user.id, {
+        action: "UPDATE", entityType: "USER", entityId: user.id, label: fullName,
+        changes: diffValues(
+          { fullName: user.fullName, email: user.email },
+          { fullName, email, password: passwordHash ? "changed" : null },
+        ),
+      });
     }),
   );
 }

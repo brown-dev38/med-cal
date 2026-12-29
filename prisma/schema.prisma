@@ -42,6 +42,7 @@ model User {
   createdBookings  ActivityBooking[]   @relation("BookingCreator")
   approvedBookings ActivityBooking[]   @relation("BookingApprover")
   attachments      BookingAttachment[]
+  auditLogs        AuditLog[]
 
   @@map("users")
 }
@@ -125,6 +126,27 @@ model ActivityBooking {
   @@index([locationId, status, startAt, endAt])
   @@index([activityUnitId, startAt, endAt])
   @@map("activity_bookings")
+}
+
+/// Written by lib/audit.ts and never changed by the app. Names are copies, so later edits do not alter history.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now()) @map("created_at")
+  actorId    Int?     @map("actor_id")
+  actorName  String?  @map("actor_name") @db.VarChar(150)
+  actorEmail String?  @map("actor_email") @db.VarChar(191)
+  action     String   @db.VarChar(30)
+  entityType String   @map("entity_type") @db.VarChar(30)
+  entityId   Int?     @map("entity_id")
+  label      String   @db.VarChar(255)
+  changes    Json?
+  ip         String?  @db.VarChar(45)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, createdAt])
+  @@map("audit_logs")
 }
 
 model BookingAttachment {

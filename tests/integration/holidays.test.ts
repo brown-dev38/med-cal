@@ -3,11 +3,19 @@ import { db } from "@/lib/db";
 import { deleteHoliday, getMasterData, listHolidays, saveHoliday } from "@/lib/master-data";
 import type { Actor } from "@/lib/types";
 
-const admin: Actor = { id: 1, role: "ADMIN", unitIds: [] };
+let admin: Actor;
 const officer: Actor = { id: 2, role: "OFFICER", unitIds: [] };
 const day = { date: "2030-05-06", name: "วันหยุดทดสอบ" };
 
-beforeEach(() => db.holiday.deleteMany());
+beforeEach(async () => {
+  await db.holiday.deleteMany();
+  // The audit log refers to a real user.
+  const role = { connectOrCreate: { where: { code: "ADMIN" }, create: { code: "ADMIN", name: "x" } } };
+  const user = await db.user.create({
+    data: { email: `h${Date.now()}${Math.random()}@test.local`, fullName: "x", passwordHash: "x", role },
+  });
+  admin = { id: user.id, role: "ADMIN", unitIds: [] };
+});
 afterAll(() => db.$disconnect());
 
 it("lets an administrator add, change and delete a holiday that everyone sees", async () => {

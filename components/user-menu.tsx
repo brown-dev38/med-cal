@@ -28,6 +28,7 @@ export function UserMenu({ user }: { user: { fullName: string; role: RoleCode } 
           { key: "/admin/online-channels", label: "จัดการช่องทางออนไลน์" },
           { key: "/admin/holidays", label: "จัดการวันหยุด" },
           { key: "/admin/users", label: "จัดการผู้ใช้งาน" },
+          { key: "/admin/audit-log", label: "บันทึกการใช้งาน (Audit log)" },
           { type: "divider" },
         ]
       : [];

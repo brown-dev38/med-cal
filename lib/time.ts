@@ -25,6 +25,9 @@ const local = (value: Instant) =>
 export const dateKey = (value: Instant) => local(value).slice(0, 10);
 /** HH:mm in Bangkok. */
 export const timeKey = (value: Instant) => local(value).slice(11, 16);
+/** For logs, where the second matters. */
+export const formatTimestamp = (value: Instant) =>
+  `${formatThaiDate(dateKey(value))} ${local(value).slice(11, 19)}`;
 export const todayKey = () => dateKey(new Date());
 
 export const fromLocal = (date: string, time = "00:00") =>

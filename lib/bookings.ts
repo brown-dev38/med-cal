@@ -1,9 +1,12 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
+import { writeAudit } from "./audit";
+import { diffValues } from "./audit-diff";
 import { scheduleChanged, statusAfterEdit } from "./booking-rules";
 import { findConflicts, hasHard, OCCUPYING, type Slot } from "./conflicts";
 import { db, type Tx } from "./db";
 import { AppError } from "./errors";
+import { STATUS_META } from "./labels";
 import {
   canCancelBooking, canChangeBooking, canEditBooking, canManageUnit, canReviewBooking,
   canViewBooking, isAdmin, isStaff,
@@ -12,8 +15,12 @@ import {
   adminNoteSchema, bookingSchema,
   type BookingInput, type BookingQuery, type ConflictQuery,
 } from "./schemas";
-import { addDays, dateKey, fromLocal, lastDateKey, toRange } from "./time";
-import type { Actor, BookingDetail, BookingDto, BookingStatus, ConflictResult } from "./types";
+import {
+  addDays, dateKey, formatDateSpan, formatTimeSpan, fromLocal, lastDateKey, toRange,
+} from "./time";
+import type {
+  Actor, AuditAction, BookingDetail, BookingDto, BookingStatus, ConflictResult,
+} from "./types";
 
 const include = {
   unit: true,
@@ -202,20 +209,27 @@ export async function createBooking(actor: Actor, payload: BookingInput) {
   const input = bookingSchema.parse(payload);
   requireUnit(actor, input.activityUnitId);
   await requireActive(input);
-  const row = await db.activityBooking.create({
-    data: {
-      ...bookingData(input),
-      status: input.intent === "draft" ? "DRAFT" : "PENDING",
-      createdById: actor.id!,
-    },
+  return db.$transaction(async (tx) => {
+    const row = await tx.activityBooking.create({
+      data: {
+        ...bookingData(input),
+        status: input.intent === "draft" ? "DRAFT" : "PENDING",
+        createdById: actor.id!,
+      },
+      include,
+    });
+    await writeAudit(tx, actor.id, {
+      action: "CREATE", entityType: "BOOKING", entityId: row.id, label: row.title,
+      changes: diffValues(null, auditValues(row)),
+    });
+    return { id: row.id, status: row.status as BookingStatus };
   });
-  return { id: row.id, status: row.status as BookingStatus };
 }
 
 export async function updateBooking(actor: Actor, id: number, payload: BookingInput) {
   requireStaff(actor);
   const input = bookingSchema.parse(payload);
-  return withLockedBooking(id, async (tx, current) => {
+  return withLockedBooking(actor, "UPDATE", id, async (tx, current) => {
     if (!canChangeBooking(actor, current))
       throw new AppError("FORBIDDEN", "แก้ไขได้เฉพาะกิจกรรมของตัวเอง");
     requireUnit(actor, input.activityUnitId);
@@ -237,7 +251,7 @@ export async function updateBooking(actor: Actor, id: number, payload: BookingIn
 
 export async function cancelBooking(actor: Actor, id: number) {
   requireStaff(actor);
-  return withLockedBooking(id, async (tx, current) => {
+  return withLockedBooking(actor, "CANCEL", id, async (tx, current) => {
     if (current.status === "CANCELLED")
       throw new AppError("INVALID_STATE", "กิจกรรมนี้ถูกยกเลิกไปแล้ว");
     if (!canCancelBooking(actor, current))
@@ -249,7 +263,7 @@ export async function cancelBooking(actor: Actor, id: number) {
 
 export async function approveBooking(actor: Actor, id: number) {
   requireAdmin(actor);
-  return withLockedBooking(id, async (tx, current) => {
+  return withLockedBooking(actor, "APPROVE", id, async (tx, current) => {
     requireReviewable(current.status);
     // Two overlapping requests are different rows, so approvals of the same room
     // are serialised on the location row. Lock order is always booking -> location.
@@ -281,7 +295,8 @@ export const rejectBooking = (actor: Actor, id: number, note: string) =>
 async function sendBack(actor: Actor, id: number, note: string, status: "REVISION" | "REJECTED") {
   requireAdmin(actor);
   const adminNote = adminNoteSchema.parse(note);
-  return withLockedBooking(id, async (tx, current) => {
+  const action = status === "REVISION" ? "REQUEST_REVISION" : "REJECT";
+  return withLockedBooking(actor, action, id, async (tx, current) => {
     requireReviewable(current.status);
     await tx.activityBooking.update({ where: { id }, data: { status, adminNote } });
     return { id };
@@ -291,21 +306,42 @@ async function sendBack(actor: Actor, id: number, note: string, status: "REVISIO
 /**
  * Runs `fn` while holding the booking row, so status checks and writes cannot
  * interleave. READ COMMITTED makes reads after a lock wait see fresh data.
+ * What changed is logged in the same transaction.
  */
 function withLockedBooking<T>(
+  actor: Actor,
+  action: AuditAction,
   id: number,
-  fn: (tx: Tx, current: Prisma.ActivityBookingGetPayload<object>) => Promise<T>,
+  fn: (tx: Tx, current: Row) => Promise<T>,
 ) {
   return db.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT id FROM activity_bookings WHERE id = ${id} FOR UPDATE`;
-      const current = await tx.activityBooking.findFirst({ where: { id, deletedAt: null } });
+      const current = await tx.activityBooking.findFirst({ where: { id, deletedAt: null }, include });
       if (!current) throw new AppError("NOT_FOUND", "ไม่พบกิจกรรมนี้");
-      return fn(tx, current);
+      const result = await fn(tx, current);
+      const after = await tx.activityBooking.findUniqueOrThrow({ where: { id }, include });
+      await writeAudit(tx, actor.id, {
+        action, entityType: "BOOKING", entityId: id, label: after.title,
+        changes: diffValues(auditValues(current), auditValues(after)),
+      });
+      return result;
     },
     { isolationLevel: "ReadCommitted" },
   );
 }
+
+const auditValues = (r: Row) => ({
+  title: r.title,
+  unit: r.unit.name,
+  location: r.location.name,
+  onlineChannel: r.onlineLocation?.name ?? null,
+  meetingUrl: r.meetingUrl,
+  schedule: `${formatDateSpan(r)} ${formatTimeSpan(r)}`,
+  description: r.description,
+  status: STATUS_META[r.status].label,
+  adminNote: r.adminNote,
+});
 
 const bookingData = (input: BookingInput) => ({
   title: input.title,

@@ -2,6 +2,7 @@ import "server-only";
 import bcrypt from "bcryptjs";
 import { connection } from "next/server";
 import { cache } from "react";
+import { writeAudit } from "./audit";
 import { db } from "./db";
 import { AppError } from "./errors";
 import { readSessionUserId } from "./session";
@@ -38,6 +39,20 @@ const WINDOW_MS = 10 * 60 * 1000;
 const MAX_FAILURES = 5;
 const failures = new Map<string, { count: number; until: number }>();
 const DUMMY_HASH = bcrypt.hashSync("no-such-user", 12);
+
+/** Checks a login and records the outcome. Blocked attempts are not logged, so they cannot flood it. */
+export async function signIn(email: string, password: string, client: string) {
+  let id: number;
+  try {
+    id = await verifyCredentials(email, password, client);
+  } catch (error) {
+    if (error instanceof AppError && error.code === "UNAUTHENTICATED")
+      await writeAudit(db, null, { action: "LOGIN_FAILED", entityType: "USER", label: email });
+    throw error;
+  }
+  await writeAudit(db, id, { action: "LOGIN", entityType: "USER", entityId: id, label: email });
+  return id;
+}
 
 /** `client` identifies the caller (IP), so one person cannot lock out another. */
 export async function verifyCredentials(email: string, password: string, client: string) {

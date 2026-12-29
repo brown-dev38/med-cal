@@ -109,6 +109,41 @@ export interface ConflictResult {
   conflicts: ConflictItem[];
 }
 
+export const AUDIT_ACTIONS = [
+  "LOGIN", "LOGIN_FAILED", "LOGOUT", "CREATE", "UPDATE", "DELETE",
+  "APPROVE", "REQUEST_REVISION", "REJECT", "CANCEL", "ATTACH", "DETACH",
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ENTITIES = [
+  "BOOKING", "UNIT", "LOCATION", "ONLINE_CHANNEL", "HOLIDAY", "USER",
+] as const;
+export type AuditEntity = (typeof AUDIT_ENTITIES)[number];
+
+/** Without `from` and `to`, the value is private and only the fact that it changed is kept. */
+export interface AuditChange {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface AuditLogDto {
+  id: number;
+  createdAt: string;
+  actorName: string | null;
+  actorEmail: string | null;
+  action: AuditAction;
+  entityType: AuditEntity;
+  label: string;
+  changes: AuditChange[];
+  ip: string | null;
+}
+
+export interface AuditPage {
+  rows: AuditLogDto[];
+  total: number;
+}
+
 export type ErrorCode =
   | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "VALIDATION"
   | "CONFLICT" | "INVALID_STATE" | "RATE_LIMITED" | "INTERNAL";

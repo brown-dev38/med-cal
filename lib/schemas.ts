@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { splitLinks } from "./links";
-import { BOOKING_STATUSES, ROLE_CODES } from "./types";
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, BOOKING_STATUSES, ROLE_CODES } from "./types";
 import { toRange } from "./time";
 
 const id = z.number().int().positive();
@@ -70,6 +70,16 @@ export const conflictQuerySchema = z
   })
   .refine((v) => v.endAt > v.startAt, { message: "เวลาสิ้นสุดต้องหลังเวลาเริ่ม", path: ["endAt"] });
 export type ConflictQuery = z.infer<typeof conflictQuerySchema>;
+
+export const auditQuerySchema = z.object({
+  start: instant,
+  end: instant,
+  action: z.enum(AUDIT_ACTIONS).optional(),
+  entityType: z.enum(AUDIT_ENTITIES).optional(),
+  search: z.string().trim().max(200).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+});
+export type AuditQuery = z.infer<typeof auditQuerySchema>;
 
 export const idSchema = z.coerce.number().int().positive();
 export const adminNoteSchema = text(2000, "เหตุผลหรือข้อเสนอแนะ");
